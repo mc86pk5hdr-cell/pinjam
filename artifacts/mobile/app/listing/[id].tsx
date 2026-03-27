@@ -1,0 +1,496 @@
+import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { router, useLocalSearchParams } from "expo-router";
+import React, { useState } from "react";
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import Colors from "@/constants/colors";
+import {
+  CATEGORY_COLORS,
+  CURRENT_USER_ID,
+  useRentals,
+} from "@/context/RentalsContext";
+
+const C = Colors.light;
+
+const CATEGORY_ICONS: Record<string, string> = {
+  electronics: "camera",
+  tools: "hammer",
+  outdoors: "leaf",
+  vehicles: "car",
+  clothing: "shirt",
+  furniture: "bed",
+  sports: "bicycle",
+  other: "cube",
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  electronics: "Electronics",
+  tools: "Tools",
+  outdoors: "Outdoors",
+  vehicles: "Vehicles",
+  clothing: "Clothing",
+  furniture: "Furniture",
+  sports: "Sports",
+  other: "Other",
+};
+
+export default function ListingDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
+  const { getListingById, isSaved, toggleSaved, addRental, currentUser } =
+    useRentals();
+  const listing = getListingById(id);
+  const [selectedDays, setSelectedDays] = useState(3);
+  const [renting, setRenting] = useState(false);
+
+  const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
+
+  if (!listing) {
+    return (
+      <View style={styles.notFound}>
+        <Ionicons name="search-outline" size={48} color={C.textTertiary} />
+        <Text style={styles.notFoundText}>Listing not found</Text>
+      </View>
+    );
+  }
+
+  const saved = isSaved(listing.id);
+  const isOwner = listing.ownerId === CURRENT_USER_ID;
+  const iconName = CATEGORY_ICONS[listing.category] ?? "cube";
+  const categoryColor = CATEGORY_COLORS[listing.category];
+  const total = listing.pricePerDay * selectedDays;
+
+  const handleSave = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    toggleSaved(listing.id);
+  };
+
+  const handleRent = () => {
+    if (isOwner) {
+      Alert.alert("Your listing", "You cannot rent your own listing.");
+      return;
+    }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setRenting(true);
+    setTimeout(() => {
+      const now = Date.now();
+      addRental({
+        listingId: listing.id,
+        listingTitle: listing.title,
+        listingColor: listing.imageColor,
+        ownerId: listing.ownerId,
+        ownerName: listing.ownerName,
+        renterId: CURRENT_USER_ID,
+        startDate: now + 86400000,
+        endDate: now + 86400000 * (selectedDays + 1),
+        totalPrice: total,
+        status: "active",
+      });
+      setRenting(false);
+      Alert.alert(
+        "Rental Confirmed!",
+        `You've rented ${listing.title} for ${selectedDays} day${selectedDays !== 1 ? "s" : ""} — $${total} total.`,
+        [
+          {
+            text: "View Rentals",
+            onPress: () => {
+              router.back();
+              router.push("/(tabs)/rentals");
+            },
+          },
+          { text: "Done", style: "cancel", onPress: () => router.back() },
+        ]
+      );
+    }, 800);
+  };
+
+  return (
+    <View style={styles.container}>
+      <View
+        style={[
+          styles.hero,
+          { backgroundColor: categoryColor + "15" },
+        ]}
+      >
+        <View style={[styles.heroIconBadge, { backgroundColor: categoryColor }]}>
+          <Ionicons name={iconName as any} size={48} color="#fff" />
+        </View>
+        <Pressable onPress={handleSave} style={styles.saveButton}>
+          <Ionicons
+            name={saved ? "heart" : "heart-outline"}
+            size={22}
+            color={saved ? "#EF4444" : C.text}
+          />
+        </Pressable>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: bottomPad + 100 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.topInfo}>
+          <View
+            style={[styles.categoryBadge, { backgroundColor: categoryColor + "18" }]}
+          >
+            <Text style={[styles.categoryText, { color: categoryColor }]}>
+              {CATEGORY_LABELS[listing.category]}
+            </Text>
+          </View>
+          {listing.status === "rented" && (
+            <View style={styles.rentedBadge}>
+              <Text style={styles.rentedText}>Currently Rented</Text>
+            </View>
+          )}
+        </View>
+
+        <Text style={styles.title}>{listing.title}</Text>
+
+        <View style={styles.metaRow}>
+          <View style={styles.metaItem}>
+            <Ionicons name="location-outline" size={14} color={C.textSecondary} />
+            <Text style={styles.metaText}>{listing.location}</Text>
+          </View>
+          {listing.reviewCount > 0 && (
+            <View style={styles.metaItem}>
+              <Ionicons name="star" size={14} color="#F59E0B" />
+              <Text style={styles.metaText}>
+                {listing.rating.toFixed(1)} ({listing.reviewCount} reviews)
+              </Text>
+            </View>
+          )}
+        </View>
+
+        <View style={styles.ownerCard}>
+          <View style={styles.ownerAvatar}>
+            <Text style={styles.ownerAvatarText}>
+              {listing.ownerName.charAt(0)}
+            </Text>
+          </View>
+          <View>
+            <Text style={styles.ownerLabel}>Listed by</Text>
+            <Text style={styles.ownerName}>{listing.ownerName}</Text>
+          </View>
+          {isOwner && (
+            <View style={styles.youBadge}>
+              <Text style={styles.youBadgeText}>You</Text>
+            </View>
+          )}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>About this item</Text>
+          <Text style={styles.description}>{listing.description}</Text>
+        </View>
+
+        {!isOwner && listing.status === "available" && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Select duration</Text>
+            <View style={styles.daysRow}>
+              {[1, 2, 3, 5, 7, 14].map((d) => (
+                <Pressable
+                  key={d}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setSelectedDays(d);
+                  }}
+                  style={[
+                    styles.dayChip,
+                    selectedDays === d && styles.dayChipSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.dayChipText,
+                      selectedDays === d && styles.dayChipTextSelected,
+                    ]}
+                  >
+                    {d}d
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )}
+      </ScrollView>
+
+      {!isOwner && listing.status === "available" && (
+        <View
+          style={[
+            styles.footer,
+            { paddingBottom: bottomPad + 16 },
+          ]}
+        >
+          <View>
+            <Text style={styles.footerLabel}>Total for {selectedDays} day{selectedDays !== 1 ? "s" : ""}</Text>
+            <Text style={styles.footerPrice}>${total}</Text>
+          </View>
+          <Pressable
+            onPress={handleRent}
+            disabled={renting}
+            style={({ pressed }) => [
+              styles.rentButton,
+              { opacity: pressed || renting ? 0.85 : 1 },
+            ]}
+          >
+            <Text style={styles.rentButtonText}>
+              {renting ? "Processing..." : "Rent Now"}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+
+      {isOwner && (
+        <View style={[styles.footer, { paddingBottom: bottomPad + 16 }]}>
+          <Text style={styles.ownerFooterText}>This is your listing</Text>
+          <View style={styles.priceDisplay}>
+            <Text style={styles.footerPrice}>${listing.pricePerDay}</Text>
+            <Text style={styles.footerLabel}>/day</Text>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: C.background,
+  },
+  hero: {
+    height: 260,
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  heroIconBadge: {
+    width: 100,
+    height: 100,
+    borderRadius: 30,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  saveButton: {
+    position: "absolute",
+    top: 16,
+    right: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: C.card,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "rgba(0,0,0,0.1)",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  scrollContent: {
+    padding: 20,
+    gap: 16,
+  },
+  topInfo: {
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+  },
+  categoryBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  categoryText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+  },
+  rentedBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: "#FEF3C7",
+  },
+  rentedText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: "#D97706",
+  },
+  title: {
+    fontSize: 24,
+    fontFamily: "Inter_700Bold",
+    color: C.text,
+    letterSpacing: -0.3,
+    lineHeight: 30,
+  },
+  metaRow: {
+    flexDirection: "row",
+    gap: 16,
+    flexWrap: "wrap",
+  },
+  metaItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  metaText: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+  },
+  ownerCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: C.card,
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: C.cardBorder,
+  },
+  ownerAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: C.tintLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ownerAvatarText: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+    color: C.tint,
+  },
+  ownerLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: C.textTertiary,
+  },
+  ownerName: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: C.text,
+  },
+  youBadge: {
+    marginLeft: "auto" as any,
+    backgroundColor: C.tintLight,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  youBadgeText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: C.tint,
+  },
+  section: {
+    gap: 10,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: C.text,
+  },
+  description: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+    lineHeight: 23,
+  },
+  daysRow: {
+    flexDirection: "row",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  dayChip: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 100,
+    borderWidth: 1.5,
+    borderColor: C.cardBorder,
+    backgroundColor: C.card,
+  },
+  dayChipSelected: {
+    backgroundColor: C.tint,
+    borderColor: C.tint,
+  },
+  dayChipText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: C.textSecondary,
+  },
+  dayChipTextSelected: {
+    color: "#fff",
+  },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    backgroundColor: C.card,
+    borderTopWidth: 1,
+    borderTopColor: C.separator,
+  },
+  footerLabel: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+  },
+  footerPrice: {
+    fontSize: 24,
+    fontFamily: "Inter_700Bold",
+    color: C.text,
+    letterSpacing: -0.5,
+  },
+  rentButton: {
+    backgroundColor: C.tint,
+    paddingHorizontal: 32,
+    paddingVertical: 14,
+    borderRadius: 14,
+    shadowColor: C.tint,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  rentButtonText: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: "#fff",
+  },
+  notFound: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    backgroundColor: C.background,
+  },
+  notFoundText: {
+    fontSize: 16,
+    fontFamily: "Inter_500Medium",
+    color: C.textSecondary,
+  },
+  ownerFooterText: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+  },
+  priceDisplay: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 4,
+  },
+});
