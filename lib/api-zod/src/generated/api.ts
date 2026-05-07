@@ -14,3 +14,70 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Creates a booking in pending_payment status with a 30-minute expiry
+ * @summary Create a pending booking
+ */
+
+export const createBookingBodyPricePerDayMin = 0;
+
+export const createBookingBodyTotalAmountMin = 0;
+
+export const createBookingBodyCurrencyDefault = `USD`;
+
+export const CreateBookingBody = zod.object({
+  listingId: zod.string(),
+  listingTitle: zod.string(),
+  renterId: zod.string(),
+  ownerId: zod.string(),
+  startDate: zod.date(),
+  endDate: zod.date(),
+  days: zod.number().min(1),
+  pricePerDay: zod.number().min(createBookingBodyPricePerDayMin),
+  totalAmount: zod.number().min(createBookingBodyTotalAmountMin),
+  currency: zod.string().default(createBookingBodyCurrencyDefault),
+});
+
+/**
+ * @summary Get booking by ID
+ */
+export const GetBookingParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetBookingResponse = zod.object({
+  id: zod.string(),
+  listingId: zod.string(),
+  listingTitle: zod.string(),
+  renterId: zod.string(),
+  ownerId: zod.string(),
+  startDate: zod.date(),
+  endDate: zod.date(),
+  days: zod.number(),
+  pricePerDay: zod.string(),
+  totalAmount: zod.string(),
+  currency: zod.string(),
+  status: zod.string(),
+  paymentReference: zod.string().nullish(),
+  expiresAt: zod.date(),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+
+/**
+ * Generates a signed Cybersource Secure Acceptance form and returns a redirect URL. Open this URL in a browser to show the hosted payment page.
+
+ * @summary Create Cybersource payment session
+ */
+export const InitiatePaymentBody = zod.object({
+  bookingId: zod.string(),
+  customerEmail: zod.string().email(),
+  customerFirstName: zod.string(),
+  customerLastName: zod.string(),
+});
+
+export const InitiatePaymentResponse = zod.object({
+  paymentId: zod.string(),
+  redirectUrl: zod.string(),
+});

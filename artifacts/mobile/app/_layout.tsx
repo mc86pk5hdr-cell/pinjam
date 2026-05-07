@@ -15,6 +15,13 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { RentalsProvider } from "@/context/RentalsContext";
+import { setBaseUrl } from "@workspace/api-client-react";
+
+// Point the API client at the backend server
+const apiHost = process.env.EXPO_PUBLIC_API_URL;
+if (apiHost) {
+  setBaseUrl(apiHost.replace(/\/+$/, ""));
+}
 
 SplashScreen.preventAutoHideAsync();
 
@@ -45,6 +52,14 @@ function RootLayoutNav() {
             fontSize: 17,
           },
           headerBackTitle: "Cancel",
+        }}
+      />
+      <Stack.Screen
+        name="payment/result"
+        options={{
+          presentation: "fullScreenModal",
+          headerShown: false,
+          gestureEnabled: false,
         }}
       />
     </Stack>

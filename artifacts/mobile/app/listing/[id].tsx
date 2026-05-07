@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import React, { useState } from "react";
 import {
   Alert,
@@ -19,6 +20,7 @@ import {
   CURRENT_USER_ID,
   useRentals,
 } from "@/context/RentalsContext";
+import { createBooking, getBooking, initiatePayment } from "@workspace/api-client-react";
 
 const C = Colors.light;
 
@@ -44,6 +46,24 @@ const CATEGORY_LABELS: Record<string, string> = {
   other: "Other",
 };
 
+// Poll booking status up to maxAttempts times with a delay between each
+async function pollBookingStatus(
+  bookingId: string,
+  maxAttempts = 8,
+  delayMs = 1500
+): Promise<string> {
+  for (let i = 0; i < maxAttempts; i++) {
+    await new Promise((r) => setTimeout(r, delayMs));
+    try {
+      const booking = await getBooking(bookingId);
+      if (booking.status !== "pending_payment") return booking.status;
+    } catch {
+      // ignore transient errors and keep polling
+    }
+  }
+  return "unknown";
+}
+
 export default function ListingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -52,6 +72,7 @@ export default function ListingDetailScreen() {
   const listing = getListingById(id);
   const [selectedDays, setSelectedDays] = useState(3);
   const [renting, setRenting] = useState(false);
+  const [rentingStep, setRentingStep] = useState("");
 
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
@@ -75,43 +96,113 @@ export default function ListingDetailScreen() {
     toggleSaved(listing.id);
   };
 
-  const handleRent = () => {
+  const handleRent = async () => {
     if (isOwner) {
       Alert.alert("Your listing", "You cannot rent your own listing.");
       return;
     }
+
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setRenting(true);
-    setTimeout(() => {
+
+    try {
+      // Step 1: Create a pending booking
+      setRentingStep("Creating booking...");
       const now = Date.now();
-      addRental({
+      const startDate = new Date(now + 86400000); // tomorrow
+      const endDate = new Date(now + 86400000 * (selectedDays + 1));
+
+      const booking = await createBooking({
         listingId: listing.id,
         listingTitle: listing.title,
-        listingColor: listing.imageColor,
+        renterId: currentUser?.id ?? CURRENT_USER_ID,
         ownerId: listing.ownerId,
-        ownerName: listing.ownerName,
-        renterId: CURRENT_USER_ID,
-        startDate: now + 86400000,
-        endDate: now + 86400000 * (selectedDays + 1),
-        totalPrice: total,
-        status: "active",
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        days: selectedDays,
+        pricePerDay: listing.pricePerDay,
+        totalAmount: total,
+        currency: "USD",
       });
-      setRenting(false);
-      Alert.alert(
-        "Rental Confirmed!",
-        `You've rented ${listing.title} for ${selectedDays} day${selectedDays !== 1 ? "s" : ""} — $${total} total.`,
-        [
-          {
-            text: "View Rentals",
-            onPress: () => {
-              router.back();
-              router.push("/(tabs)/rentals");
-            },
-          },
-          { text: "Done", style: "cancel", onPress: () => router.back() },
-        ]
+
+      // Step 2: Create a Cybersource payment session
+      setRentingStep("Preparing payment...");
+      const session = await initiatePayment({
+        bookingId: booking.id,
+        customerEmail: currentUser?.email ?? "guest@pinjam.app",
+        customerFirstName: currentUser?.name?.split(" ")[0] ?? "Guest",
+        customerLastName: currentUser?.name?.split(" ").slice(1).join(" ") || "User",
+      });
+
+      // Step 3: Open the hosted Cybersource payment page
+      setRentingStep("Opening payment...");
+      const result = await WebBrowser.openAuthSessionAsync(
+        session.redirectUrl,
+        "mobile://payment/result"
       );
-    }, 800);
+
+      // Step 4: Check outcome
+      if (result.type === "success" && result.url) {
+        const url = new URL(result.url);
+        const status = url.searchParams.get("status");
+        const returnedBookingId = url.searchParams.get("bookingId") ?? booking.id;
+
+        if (status === "success") {
+          // Payment confirmed via deep link
+          addRental({
+            listingId: listing.id,
+            listingTitle: listing.title,
+            listingColor: listing.imageColor,
+            ownerId: listing.ownerId,
+            ownerName: listing.ownerName,
+            renterId: currentUser?.id ?? CURRENT_USER_ID,
+            startDate: startDate.getTime(),
+            endDate: endDate.getTime(),
+            totalPrice: total,
+            status: "active",
+          });
+          setRenting(false);
+          router.replace(`/payment/result?status=success&bookingId=${returnedBookingId}`);
+          return;
+        }
+      }
+
+      // Browser closed or uncertain — poll the server for final status
+      setRentingStep("Verifying payment...");
+      const finalStatus = await pollBookingStatus(booking.id);
+
+      if (finalStatus === "confirmed") {
+        addRental({
+          listingId: listing.id,
+          listingTitle: listing.title,
+          listingColor: listing.imageColor,
+          ownerId: listing.ownerId,
+          ownerName: listing.ownerName,
+          renterId: currentUser?.id ?? CURRENT_USER_ID,
+          startDate: startDate.getTime(),
+          endDate: endDate.getTime(),
+          totalPrice: total,
+          status: "active",
+        });
+        router.replace(`/payment/result?status=success&bookingId=${booking.id}`);
+      } else if (finalStatus === "cancelled" || finalStatus === "failed") {
+        router.replace(`/payment/result?status=cancelled&bookingId=${booking.id}`);
+      } else {
+        // Dismissed/unknown — user closed the browser
+        Alert.alert(
+          "Payment not completed",
+          "You closed the payment page. Your booking will be held for 30 minutes. Tap Rent Now again to retry.",
+          [{ text: "OK" }]
+        );
+      }
+    } catch (err: any) {
+      const msg =
+        err?.data?.error ?? err?.message ?? "Something went wrong. Please try again.";
+      Alert.alert("Could not start payment", msg);
+    } finally {
+      setRenting(false);
+      setRentingStep("");
+    }
   };
 
   return (
@@ -222,6 +313,13 @@ export default function ListingDetailScreen() {
                 </Pressable>
               ))}
             </View>
+
+            <View style={styles.paymentBadgeRow}>
+              <Ionicons name="lock-closed" size={13} color={C.textTertiary} />
+              <Text style={styles.paymentBadgeText}>
+                Secure payment via Visa / Mastercard
+              </Text>
+            </View>
           </View>
         )}
       </ScrollView>
@@ -234,7 +332,9 @@ export default function ListingDetailScreen() {
           ]}
         >
           <View>
-            <Text style={styles.footerLabel}>Total for {selectedDays} day{selectedDays !== 1 ? "s" : ""}</Text>
+            <Text style={styles.footerLabel}>
+              Total for {selectedDays} day{selectedDays !== 1 ? "s" : ""}
+            </Text>
             <Text style={styles.footerPrice}>${total}</Text>
           </View>
           <Pressable
@@ -242,11 +342,11 @@ export default function ListingDetailScreen() {
             disabled={renting}
             style={({ pressed }) => [
               styles.rentButton,
-              { opacity: pressed || renting ? 0.85 : 1 },
+              { opacity: pressed || renting ? 0.75 : 1 },
             ]}
           >
             <Text style={styles.rentButtonText}>
-              {renting ? "Processing..." : "Rent Now"}
+              {renting ? (rentingStep || "Processing...") : "Rent Now"}
             </Text>
           </Pressable>
         </View>
@@ -434,6 +534,17 @@ const styles = StyleSheet.create({
   dayChipTextSelected: {
     color: "#fff",
   },
+  paymentBadgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 2,
+  },
+  paymentBadgeText: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: C.textTertiary,
+  },
   footer: {
     flexDirection: "row",
     alignItems: "center",
@@ -457,7 +568,7 @@ const styles = StyleSheet.create({
   },
   rentButton: {
     backgroundColor: C.tint,
-    paddingHorizontal: 32,
+    paddingHorizontal: 28,
     paddingVertical: 14,
     borderRadius: 14,
     shadowColor: C.tint,
@@ -465,9 +576,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 4,
+    minWidth: 140,
+    alignItems: "center",
   },
   rentButtonText: {
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: "Inter_600SemiBold",
     color: "#fff",
   },

@@ -8,3 +8,54 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface ApiError {
+  error: string;
+}
+
+export interface CreateBookingRequest {
+  listingId: string;
+  listingTitle: string;
+  renterId: string;
+  ownerId: string;
+  startDate: string;
+  endDate: string;
+  /** @minimum 1 */
+  days: number;
+  /** @minimum 0 */
+  pricePerDay: number;
+  /** @minimum 0 */
+  totalAmount: number;
+  currency?: string;
+}
+
+export interface Booking {
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  renterId: string;
+  ownerId: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+  pricePerDay: string;
+  totalAmount: string;
+  currency: string;
+  status: string;
+  paymentReference?: string | null;
+  expiresAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InitiatePaymentRequest {
+  bookingId: string;
+  customerEmail: string;
+  customerFirstName: string;
+  customerLastName: string;
+}
+
+export interface PaymentSession {
+  paymentId: string;
+  redirectUrl: string;
+}

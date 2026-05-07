@@ -10,6 +10,10 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: bookings
+    description: Rental booking operations
+  - name: payments
+    description: Payment operations
 paths:
   /healthz:
     get:
@@ -24,6 +28,104 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /bookings:
+    post:
+      operationId: createBooking
+      tags: [bookings]
+      summary: Create a pending booking
+      description: Creates a booking in pending_payment status with a 30-minute expiry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookingRequest"
+      responses:
+        "201":
+          description: Booking created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "409":
+          description: Listing unavailable for these dates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /bookings/{id}:
+    get:
+      operationId: getBooking
+      tags: [bookings]
+      summary: Get booking by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Booking found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /payments/initiate:
+    post:
+      operationId: initiatePayment
+      tags: [payments]
+      summary: Create Cybersource payment session
+      description: >
+        Generates a signed Cybersource Secure Acceptance form and returns a
+        redirect URL. Open this URL in a browser to show the hosted payment page.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InitiatePaymentRequest"
+      responses:
+        "200":
+          description: Payment session ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentSession"
+        "404":
+          description: Booking not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Booking not in payable state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "410":
+          description: Booking expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +136,137 @@ components:
       required:
         - status
 
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    CreateBookingRequest:
+      type: object
+      properties:
+        listingId:
+          type: string
+        listingTitle:
+          type: string
+        renterId:
+          type: string
+        ownerId:
+          type: string
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        days:
+          type: integer
+          minimum: 1
+        pricePerDay:
+          type: number
+          minimum: 0
+        totalAmount:
+          type: number
+          minimum: 0
+        currency:
+          type: string
+          default: USD
+      required:
+        - listingId
+        - listingTitle
+        - renterId
+        - ownerId
+        - startDate
+        - endDate
+        - days
+        - pricePerDay
+        - totalAmount
+
+    Booking:
+      type: object
+      properties:
+        id:
+          type: string
+        listingId:
+          type: string
+        listingTitle:
+          type: string
+        renterId:
+          type: string
+        ownerId:
+          type: string
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        days:
+          type: integer
+        pricePerDay:
+          type: string
+        totalAmount:
+          type: string
+        currency:
+          type: string
+        status:
+          type: string
+        paymentReference:
+          type: string
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - listingId
+        - listingTitle
+        - renterId
+        - ownerId
+        - startDate
+        - endDate
+        - days
+        - pricePerDay
+        - totalAmount
+        - currency
+        - status
+        - expiresAt
+        - createdAt
+        - updatedAt
+
+    InitiatePaymentRequest:
+      type: object
+      properties:
+        bookingId:
+          type: string
+        customerEmail:
+          type: string
+          format: email
+        customerFirstName:
+          type: string
+        customerLastName:
+          type: string
+      required:
+        - bookingId
+        - customerEmail
+        - customerFirstName
+        - customerLastName
+
+    PaymentSession:
+      type: object
+      properties:
+        paymentId:
+          type: string
+        redirectUrl:
+          type: string
+      required:
+        - paymentId
+        - redirectUrl
