@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import React, { useState } from "react";
 import {
   Alert,
@@ -20,7 +19,7 @@ import {
   CURRENT_USER_ID,
   useRentals,
 } from "@/context/RentalsContext";
-import { createBooking, getBooking, initiatePayment } from "@workspace/api-client-react";
+import { createBooking, initiatePayment } from "@workspace/api-client-react";
 
 const C = Colors.light;
 
@@ -45,24 +44,6 @@ const CATEGORY_LABELS: Record<string, string> = {
   sports: "Sports",
   other: "Other",
 };
-
-// Poll booking status up to maxAttempts times with a delay between each
-async function pollBookingStatus(
-  bookingId: string,
-  maxAttempts = 8,
-  delayMs = 1500
-): Promise<string> {
-  for (let i = 0; i < maxAttempts; i++) {
-    await new Promise((r) => setTimeout(r, delayMs));
-    try {
-      const booking = await getBooking(bookingId);
-      if (booking.status !== "pending_payment") return booking.status;
-    } catch {
-      // ignore transient errors and keep polling
-    }
-  }
-  return "unknown";
-}
 
 export default function ListingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -134,67 +115,13 @@ export default function ListingDetailScreen() {
         customerLastName: currentUser?.name?.split(" ").slice(1).join(" ") || "User",
       });
 
-      // Step 3: Open the hosted Cybersource payment page
-      setRentingStep("Opening payment...");
-      const result = await WebBrowser.openAuthSessionAsync(
-        session.redirectUrl,
-        "mobile://payment/result"
+      // Step 3: Navigate to the embedded in-app checkout WebView
+      setRenting(false);
+      setRentingStep("");
+      router.push(
+        `/payment/checkout?redirectUrl=${encodeURIComponent(session.redirectUrl)}&bookingId=${encodeURIComponent(booking.id)}`
       );
-
-      // Step 4: Check outcome
-      if (result.type === "success" && result.url) {
-        const url = new URL(result.url);
-        const status = url.searchParams.get("status");
-        const returnedBookingId = url.searchParams.get("bookingId") ?? booking.id;
-
-        if (status === "success") {
-          // Payment confirmed via deep link
-          addRental({
-            listingId: listing.id,
-            listingTitle: listing.title,
-            listingColor: listing.imageColor,
-            ownerId: listing.ownerId,
-            ownerName: listing.ownerName,
-            renterId: currentUser?.id ?? CURRENT_USER_ID,
-            startDate: startDate.getTime(),
-            endDate: endDate.getTime(),
-            totalPrice: total,
-            status: "active",
-          });
-          setRenting(false);
-          router.replace(`/payment/result?status=success&bookingId=${returnedBookingId}`);
-          return;
-        }
-      }
-
-      // Browser closed or uncertain — poll the server for final status
-      setRentingStep("Verifying payment...");
-      const finalStatus = await pollBookingStatus(booking.id);
-
-      if (finalStatus === "confirmed") {
-        addRental({
-          listingId: listing.id,
-          listingTitle: listing.title,
-          listingColor: listing.imageColor,
-          ownerId: listing.ownerId,
-          ownerName: listing.ownerName,
-          renterId: currentUser?.id ?? CURRENT_USER_ID,
-          startDate: startDate.getTime(),
-          endDate: endDate.getTime(),
-          totalPrice: total,
-          status: "active",
-        });
-        router.replace(`/payment/result?status=success&bookingId=${booking.id}`);
-      } else if (finalStatus === "cancelled" || finalStatus === "failed") {
-        router.replace(`/payment/result?status=cancelled&bookingId=${booking.id}`);
-      } else {
-        // Dismissed/unknown — user closed the browser
-        Alert.alert(
-          "Payment not completed",
-          "You closed the payment page. Your booking will be held for 30 minutes. Tap Rent Now again to retry.",
-          [{ text: "OK" }]
-        );
-      }
+      return;
     } catch (err: any) {
       const msg =
         err?.data?.error ?? err?.message ?? "Something went wrong. Please try again.";

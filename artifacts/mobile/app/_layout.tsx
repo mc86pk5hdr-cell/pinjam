@@ -55,6 +55,15 @@ function RootLayoutNav() {
         }}
       />
       <Stack.Screen
+        name="payment/checkout"
+        options={{
+          presentation: "fullScreenModal",
+          headerShown: false,
+          gestureEnabled: false,
+          animation: "slide_from_bottom",
+        }}
+      />
+      <Stack.Screen
         name="payment/result"
         options={{
           presentation: "fullScreenModal",
