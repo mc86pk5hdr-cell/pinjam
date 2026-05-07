@@ -1,4 +1,4 @@
-import { integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const reviewsTable = pgTable(
   "reviews",
@@ -18,6 +18,8 @@ export const reviewsTable = pgTable(
     punctualityRating: integer("punctuality_rating"),
     cleanlinessRating: integer("cleanliness_rating"),
     reviewText: text("review_text"),
+    isHidden: boolean("is_hidden").notNull().default(false),
+    moderationStatus: text("moderation_status").notNull().default("approved"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -199,11 +199,13 @@ router.get("/reviews", async (req, res): Promise<void> => {
     return;
   }
 
-  const whereClause = listingId
+  const baseFilter = listingId
     ? eq(reviewsTable.listingId, listingId)
     : role === "reviewer"
     ? eq(reviewsTable.reviewerId, userId!)
     : eq(reviewsTable.revieweeId, userId!);
+
+  const whereClause = and(baseFilter, eq(reviewsTable.isHidden, false));
 
   const reviews = await db
     .select()

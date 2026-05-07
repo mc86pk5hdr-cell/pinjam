@@ -20,18 +20,28 @@ const C = Colors.light;
 
 type Tab = "renting" | "lending";
 
+/** A rental is review-eligible on the client side if it has a bookingId
+ *  and the rental period has ended (regardless of local status label). */
+function rentalPeriodEnded(endDate: number): boolean {
+  return Date.now() > endDate;
+}
+
 export default function RentalsScreen() {
   const insets = useSafeAreaInsets();
-  const { myRentals, myListings, currentUser } = useRentals();
+  const { myRentals, currentUser } = useRentals();
   const [activeTab, setActiveTab] = useState<Tab>("renting");
-  // bookingIds where the user is eligible to leave a review
+  // Set of bookingIds for which the current user is eligible to leave a review
   const [eligibleBookings, setEligibleBookings] = useState<Set<string>>(new Set());
 
   const userId = currentUser?.id ?? CURRENT_USER_ID;
 
   useEffect(() => {
+    // Any rental that has a DB bookingId and whose rental period has ended
     const reviewable = myRentals.filter(
-      (r) => r.status === "completed" && r.renterId === userId && !!r.bookingId
+      (r) =>
+        !!r.bookingId &&
+        rentalPeriodEnded(r.endDate) &&
+        (r.renterId === userId || r.ownerId === userId)
     );
     if (reviewable.length === 0) return;
 
@@ -51,11 +61,37 @@ export default function RentalsScreen() {
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
-  const rentingItems = myRentals;
-
-  const lendingRentals = myRentals.filter((r) => r.ownerId === "user_me");
-
+  const rentingItems = myRentals.filter((r) => r.renterId === userId);
+  const lendingRentals = myRentals.filter((r) => r.ownerId === userId);
   const displayItems = activeTab === "renting" ? rentingItems : lendingRentals;
+
+  function reviewButton(rental: (typeof myRentals)[0]) {
+    if (!rental.bookingId) return null;
+    if (!rentalPeriodEnded(rental.endDate)) return null;
+    if (!eligibleBookings.has(rental.bookingId)) return null;
+
+    // For renting tab: reviewer = renter, reviewee = owner
+    // For lending tab: reviewer = owner, reviewee = renter
+    const revieweeName =
+      activeTab === "renting" ? rental.ownerName : "Renter";
+
+    return (
+      <Pressable
+        onPress={() =>
+          router.push(
+            `/review/${encodeURIComponent(rental.bookingId!)}?listingTitle=${encodeURIComponent(rental.listingTitle)}&revieweeName=${encodeURIComponent(revieweeName)}`
+          )
+        }
+        style={({ pressed }) => [
+          styles.reviewBtn,
+          { opacity: pressed ? 0.8 : 1 },
+        ]}
+      >
+        <Ionicons name="star-outline" size={15} color={C.tint} />
+        <Text style={styles.reviewBtnText}>Leave a Review</Text>
+      </Pressable>
+    );
+  }
 
   return (
     <View style={[styles.container, { paddingTop: topPad }]}>
@@ -133,25 +169,7 @@ export default function RentalsScreen() {
           {displayItems.map((rental) => (
             <View key={rental.id}>
               <RentalCard rental={rental} type={activeTab} />
-              {activeTab === "renting" &&
-                rental.status === "completed" &&
-                rental.bookingId &&
-                eligibleBookings.has(rental.bookingId) && (
-                  <Pressable
-                    onPress={() =>
-                      router.push(
-                        `/review/${encodeURIComponent(rental.bookingId!)}?listingTitle=${encodeURIComponent(rental.listingTitle)}&revieweeName=${encodeURIComponent(rental.ownerName)}`
-                      )
-                    }
-                    style={({ pressed }) => [
-                      styles.reviewBtn,
-                      { opacity: pressed ? 0.8 : 1 },
-                    ]}
-                  >
-                    <Ionicons name="star-outline" size={15} color={C.tint} />
-                    <Text style={styles.reviewBtnText}>Leave a Review</Text>
-                  </Pressable>
-                )}
+              {reviewButton(rental)}
             </View>
           ))}
         </ScrollView>
