@@ -37,6 +37,7 @@ export interface Listing {
 
 export interface Rental {
   id: string;
+  bookingId?: string; // DB booking ID — present for bookings made via payment flow
   listingId: string;
   listingTitle: string;
   listingColor: string;

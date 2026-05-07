@@ -79,7 +79,7 @@ function RootLayoutNav() {
         }}
       />
       <Stack.Screen
-        name="review/[listingId]"
+        name="review/[bookingId]"
         options={{
           presentation: "modal",
           headerShown: false,

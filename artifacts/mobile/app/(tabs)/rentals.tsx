@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RentalCard } from "@/components/RentalCard";
 import Colors from "@/constants/colors";
 import { CURRENT_USER_ID, useRentals } from "@/context/RentalsContext";
-import { checkEligibility } from "@/lib/reviews";
+import { checkBookingEligibility } from "@/lib/reviews";
 
 const C = Colors.light;
 
@@ -24,26 +24,27 @@ export default function RentalsScreen() {
   const insets = useSafeAreaInsets();
   const { myRentals, myListings, currentUser } = useRentals();
   const [activeTab, setActiveTab] = useState<Tab>("renting");
-  const [eligibleListings, setEligibleListings] = useState<Set<string>>(new Set());
+  // bookingIds where the user is eligible to leave a review
+  const [eligibleBookings, setEligibleBookings] = useState<Set<string>>(new Set());
 
   const userId = currentUser?.id ?? CURRENT_USER_ID;
 
   useEffect(() => {
-    const completed = myRentals.filter(
-      (r) => r.status === "completed" && r.renterId === userId
+    const reviewable = myRentals.filter(
+      (r) => r.status === "completed" && r.renterId === userId && !!r.bookingId
     );
-    if (completed.length === 0) return;
+    if (reviewable.length === 0) return;
 
     Promise.allSettled(
-      completed.map((r) => checkEligibility(r.listingId, userId))
+      reviewable.map((r) => checkBookingEligibility(r.bookingId!, userId))
     ).then((results) => {
       const eligible = new Set<string>();
       results.forEach((result, i) => {
-        if (result.status === "fulfilled" && result.value) {
-          eligible.add(completed[i].listingId);
+        if (result.status === "fulfilled" && result.value.eligible === true) {
+          eligible.add(reviewable[i].bookingId!);
         }
       });
-      setEligibleListings(eligible);
+      setEligibleBookings(eligible);
     });
   }, [myRentals, userId]);
 
@@ -134,11 +135,12 @@ export default function RentalsScreen() {
               <RentalCard rental={rental} type={activeTab} />
               {activeTab === "renting" &&
                 rental.status === "completed" &&
-                eligibleListings.has(rental.listingId) && (
+                rental.bookingId &&
+                eligibleBookings.has(rental.bookingId) && (
                   <Pressable
                     onPress={() =>
                       router.push(
-                        `/review/${encodeURIComponent(rental.listingId)}?listingTitle=${encodeURIComponent(rental.listingTitle)}&revieweeId=${encodeURIComponent(rental.ownerId)}&revieweeName=${encodeURIComponent(rental.ownerName)}`
+                        `/review/${encodeURIComponent(rental.bookingId!)}?listingTitle=${encodeURIComponent(rental.listingTitle)}&revieweeName=${encodeURIComponent(rental.ownerName)}`
                       )
                     }
                     style={({ pressed }) => [

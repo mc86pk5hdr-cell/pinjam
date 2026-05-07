@@ -13,8 +13,45 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
+import { useRentals } from "@/context/RentalsContext";
 
 const C = Colors.light;
+
+const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+
+async function confirmBookingAndRecord(
+  bookingId: string,
+  addRental: ReturnType<typeof useRentals>["addRental"]
+) {
+  try {
+    // 1. Mark the booking as confirmed in the DB
+    const confirmRes = await fetch(`${API_BASE}/api/bookings/${bookingId}/confirm`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+    });
+    if (!confirmRes.ok) return; // already confirmed or expired — still show result
+
+    const booking = await confirmRes.json();
+
+    // 2. Add a local rental record so the Rentals tab updates immediately
+    const now = Date.now();
+    addRental({
+      bookingId: booking.id,
+      listingId: booking.listingId,
+      listingTitle: booking.listingTitle,
+      listingColor: "#6366F1", // default color — will be overridden by listing data
+      ownerId: booking.ownerId,
+      ownerName: "Owner", // not stored on booking; rental card uses ownerId
+      renterId: booking.renterId,
+      startDate: new Date(booking.startDate).getTime(),
+      endDate: new Date(booking.endDate).getTime(),
+      totalPrice: parseFloat(booking.totalAmount),
+      status: "active",
+    });
+  } catch {
+    // Non-critical — payment was already processed; just log silently
+  }
+}
 
 export default function PaymentResultScreen() {
   const { status, bookingId } = useLocalSearchParams<{
@@ -22,8 +59,10 @@ export default function PaymentResultScreen() {
     bookingId: string;
   }>();
   const insets = useSafeAreaInsets();
+  const { addRental } = useRentals();
   const scaleAnim = useRef(new Animated.Value(0.6)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
+  const confirmed = useRef(false);
 
   const isSuccess = status === "success";
   const isCancelled = status === "cancelled";
@@ -49,6 +88,14 @@ export default function PaymentResultScreen() {
       }),
     ]).start();
   }, []);
+
+  // Confirm booking in DB and add local rental on payment success
+  useEffect(() => {
+    if (isSuccess && bookingId && !confirmed.current) {
+      confirmed.current = true;
+      confirmBookingAndRecord(bookingId, addRental);
+    }
+  }, [isSuccess, bookingId]);
 
   const handleViewRentals = () => {
     router.dismissAll();

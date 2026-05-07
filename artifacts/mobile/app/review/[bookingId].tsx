@@ -62,21 +62,23 @@ function StarPicker({
 }
 
 const starStyles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    gap: 6,
-  },
+  row: { flexDirection: "row", gap: 6 },
 });
 
+const RATING_LABEL: Record<number, string> = {
+  1: "Poor",
+  2: "Fair",
+  3: "Good",
+  4: "Great",
+  5: "Excellent",
+};
+
 export default function ReviewScreen() {
-  const { listingId, listingTitle, revieweeId, revieweeName, ownerName } =
-    useLocalSearchParams<{
-      listingId: string;
-      listingTitle: string;
-      revieweeId: string;
-      revieweeName: string;
-      ownerName?: string;
-    }>();
+  const { bookingId, listingTitle, revieweeName } = useLocalSearchParams<{
+    bookingId: string;
+    listingTitle: string;
+    revieweeName: string;
+  }>();
 
   const insets = useSafeAreaInsets();
   const { currentUser } = useRentals();
@@ -105,13 +107,10 @@ export default function ReviewScreen() {
 
     try {
       await submitReview({
-        listingId: listingId ?? "",
-        listingTitle: listingTitle ?? "",
+        bookingId: bookingId ?? "",
         reviewerId: userId,
         reviewerName: userName,
-        revieweeId: revieweeId ?? "",
-        revieweeName: revieweeName ?? ownerName ?? "Owner",
-        reviewerRole: "renter",
+        revieweeName: revieweeName ?? "Owner",
         rating,
         communicationRating: subRatings.communicationRating,
         accuracyRating: subRatings.accuracyRating,
@@ -138,9 +137,7 @@ export default function ReviewScreen() {
         }),
       ]).start();
 
-      setTimeout(() => {
-        router.back();
-      }, 1800);
+      setTimeout(() => router.back(), 1800);
     } catch (err: any) {
       setError(err?.message ?? "Could not submit review. Please try again.");
     } finally {
@@ -199,7 +196,7 @@ export default function ReviewScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Listing info */}
+        {/* Listing chip */}
         <View style={styles.listingChip}>
           <Ionicons name="bag-handle-outline" size={16} color={C.tint} />
           <Text style={styles.listingChipText} numberOfLines={1}>
@@ -207,13 +204,11 @@ export default function ReviewScreen() {
           </Text>
         </View>
 
-        {/* Main star rating */}
+        {/* Overall star rating */}
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>Overall Rating</Text>
           <Text style={styles.ratingHint}>
-            {rating === 0
-              ? "Tap a star to rate"
-              : ["", "Poor", "Fair", "Good", "Great", "Excellent"][rating]}
+            {rating === 0 ? "Tap a star to rate" : RATING_LABEL[rating]}
           </Text>
           <StarPicker value={rating} onChange={setRating} size={44} />
         </View>

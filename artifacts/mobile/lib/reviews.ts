@@ -5,21 +5,20 @@ const getBase = () => {
 
 export interface Review {
   id: string;
+  bookingId: string;
   listingId: string;
   listingTitle: string;
   reviewerId: string;
   reviewerName: string;
+  reviewerRole: string;
   revieweeId: string;
   revieweeName: string;
-  reviewerRole: string;
   rating: number;
   communicationRating: number | null;
   accuracyRating: number | null;
   punctualityRating: number | null;
   cleanlinessRating: number | null;
   reviewText: string | null;
-  isHidden: boolean;
-  moderationStatus: string;
   createdAt: string;
 }
 
@@ -34,27 +33,31 @@ export interface ReviewsResponse {
   summary: ReviewSummary;
 }
 
-export async function checkEligibility(
-  listingId: string,
+/**
+ * Check if a user is eligible to review a specific booking.
+ * Eligible = booking is confirmed + reviewer is a participant + no existing review.
+ */
+export async function checkBookingEligibility(
+  bookingId: string,
   reviewerId: string
-): Promise<boolean> {
+): Promise<{ eligible: boolean; reason?: string }> {
   const url = new URL(`${getBase()}/api/reviews/eligibility`);
-  url.searchParams.set("listingId", listingId);
+  url.searchParams.set("bookingId", bookingId);
   url.searchParams.set("reviewerId", reviewerId);
   const res = await fetch(url.toString());
-  if (!res.ok) return false;
-  const data = await res.json();
-  return data.eligible === true;
+  if (!res.ok) return { eligible: false };
+  return res.json();
 }
 
+/**
+ * Submit a review for a confirmed booking.
+ * The server derives revieweeId and reviewerRole from the booking — not trusted from client.
+ */
 export async function submitReview(body: {
-  listingId: string;
-  listingTitle: string;
+  bookingId: string;
   reviewerId: string;
   reviewerName: string;
-  revieweeId: string;
   revieweeName: string;
-  reviewerRole?: "renter" | "owner";
   rating: number;
   communicationRating?: number;
   accuracyRating?: number;
@@ -102,8 +105,4 @@ export function formatReviewDate(iso: string): string {
     month: "short",
     day: "numeric",
   });
-}
-
-export function starLabel(n: number): string {
-  return "★".repeat(n) + "☆".repeat(5 - n);
 }
