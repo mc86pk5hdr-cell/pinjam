@@ -1,0 +1,114 @@
+Build an in-app messaging system for my marketplace application.
+
+GOAL:
+Allow buyers and sellers/users to communicate with each other directly inside the app regarding products, orders, questions, or support.
+
+TECH REQUIREMENTS:
+- Use modern scalable architecture
+- Real-time messaging preferred (WebSocket or polling fallback)
+- Mobile responsive UI
+- Clean modern chat interface similar to WhatsApp / Messenger
+- Secure authenticated messaging only
+- Store all messages in database
+- Support future scalability
+
+FEATURES TO IMPLEMENT:
+
+1. USER-TO-USER CHAT
+- Users can start a conversation with another user
+- One conversation thread per order/product inquiry
+- Show sender and receiver
+- Timestamp every message
+- Show read/unread status
+- Show online/offline indicator if possible
+
+2. CHAT LIST PAGE
+- Display all conversations
+- Show:
+  - latest message
+  - unread count
+  - timestamp
+  - participant name
+- Sort latest conversations on top
+
+3. CHAT WINDOW
+- Modern messaging UI
+- Left/right message bubbles
+- Auto-scroll to latest message
+- Send button + Enter key support
+- Loading state while sending
+- Empty state for new chats
+
+4. DATABASE STRUCTURE
+Create proper database tables/models:
+- conversations
+- conversation_participants
+- messages
+
+Suggested fields:
+Conversations:
+- id
+- created_at
+- updated_at
+- related_order_id (optional)
+- related_product_id (optional)
+
+Messages:
+- id
+- conversation_id
+- sender_id
+- message_text
+- is_read
+- created_at
+
+5. NOTIFICATIONS
+- Notify users when receiving new messages
+- Show unread badge count in navbar/app menu
+- Optional email notification support
+
+6. SECURITY
+- Only authenticated users can access chats
+- Users can only access conversations they belong to
+- Prevent unauthorized message access
+- Sanitize all message inputs
+
+7. PERFORMANCE
+- Paginate old messages
+- Lazy load chat history
+- Optimize queries
+- Real-time updates without full page refresh
+
+8. ADMIN FEATURES
+- Admin can view reported conversations
+- Add report/block user feature
+- Soft delete messages instead of permanent deletion
+
+9. UI/UX
+- Add message icon in header/navbar
+- Add “Contact Seller” or “Message User” button
+- Responsive design for mobile
+- Dark mode compatible if app supports it
+
+10. OPTIONAL FUTURE READY FEATURES
+Structure code so future support can be added for:
+- image attachments
+- voice notes
+- typing indicator
+- message reactions
+- push notifications
+- AI moderation
+
+TECH IMPLEMENTATION:
+- Use best practices for the existing stack
+- Keep code modular and maintainable
+- Create reusable components
+- Include API routes/services/controllers
+- Include frontend and backend implementation
+- Include database migrations/schema
+- Include validation and error handling
+
+At the end:
+- Explain the database schema
+- Explain how real-time updates work
+- Explain how to deploy and test messaging locally
+- Provide sample test users and testing steps

@@ -20,6 +20,7 @@ import {
   useRentals,
 } from "@/context/RentalsContext";
 import { createBooking, initiatePayment } from "@workspace/api-client-react";
+import { getOrCreateConversation } from "@/lib/messaging";
 
 const C = Colors.light;
 
@@ -54,6 +55,7 @@ export default function ListingDetailScreen() {
   const [selectedDays, setSelectedDays] = useState(3);
   const [renting, setRenting] = useState(false);
   const [rentingStep, setRentingStep] = useState("");
+  const [messaging, setMessaging] = useState(false);
 
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
@@ -75,6 +77,29 @@ export default function ListingDetailScreen() {
   const handleSave = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     toggleSaved(listing.id);
+  };
+
+  const handleMessage = async () => {
+    if (isOwner) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setMessaging(true);
+    try {
+      const conv = await getOrCreateConversation({
+        initiatorId: currentUser?.id ?? CURRENT_USER_ID,
+        initiatorName: currentUser?.name ?? "Guest",
+        recipientId: listing.ownerId,
+        recipientName: listing.ownerName,
+        relatedListingId: listing.id,
+        relatedListingTitle: listing.title,
+      });
+      router.push(
+        `/chat/${conv.id}?recipientName=${encodeURIComponent(listing.ownerName)}&listingTitle=${encodeURIComponent(listing.title)}`
+      );
+    } catch {
+      Alert.alert("Error", "Could not start a conversation. Please try again.");
+    } finally {
+      setMessaging(false);
+    }
   };
 
   const handleRent = async () => {
@@ -264,18 +289,30 @@ export default function ListingDetailScreen() {
             </Text>
             <Text style={styles.footerPrice}>${total}</Text>
           </View>
-          <Pressable
-            onPress={handleRent}
-            disabled={renting}
-            style={({ pressed }) => [
-              styles.rentButton,
-              { opacity: pressed || renting ? 0.75 : 1 },
-            ]}
-          >
-            <Text style={styles.rentButtonText}>
-              {renting ? (rentingStep || "Processing...") : "Rent Now"}
-            </Text>
-          </Pressable>
+          <View style={styles.footerActions}>
+            <Pressable
+              onPress={handleMessage}
+              disabled={messaging}
+              style={({ pressed }) => [
+                styles.msgButton,
+                { opacity: pressed || messaging ? 0.7 : 1 },
+              ]}
+            >
+              <Ionicons name={messaging ? "hourglass-outline" : "chatbubble-ellipses-outline"} size={20} color={C.tint} />
+            </Pressable>
+            <Pressable
+              onPress={handleRent}
+              disabled={renting}
+              style={({ pressed }) => [
+                styles.rentButton,
+                { opacity: pressed || renting ? 0.75 : 1 },
+              ]}
+            >
+              <Text style={styles.rentButtonText}>
+                {renting ? (rentingStep || "Processing...") : "Rent Now"}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       )}
 
@@ -493,6 +530,21 @@ const styles = StyleSheet.create({
     color: C.text,
     letterSpacing: -0.5,
   },
+  footerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  msgButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: C.tintLight,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: C.tint + "40",
+  },
   rentButton: {
     backgroundColor: C.tint,
     paddingHorizontal: 28,
@@ -503,7 +555,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 4,
-    minWidth: 140,
+    minWidth: 130,
     alignItems: "center",
   },
   rentButtonText: {
