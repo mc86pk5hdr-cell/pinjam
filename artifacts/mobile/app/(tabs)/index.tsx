@@ -59,7 +59,7 @@ export default function ExploreScreen() {
     <View style={[styles.container, { paddingTop: topPad }]}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.greeting}>pinjam</Text>
+          <Text style={styles.greeting}>Pinjam</Text>
           <Text style={styles.subtitle}>Find anything to rent nearby</Text>
         </View>
         <Pressable
