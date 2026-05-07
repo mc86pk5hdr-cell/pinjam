@@ -1,0 +1,155 @@
+Build a Review & Rating system for my rental marketplace application.
+
+GOAL:
+Allow users to leave reviews and ratings after a rental transaction has been completed. The system should improve trust between renters and owners/providers.
+
+CORE REQUIREMENTS:
+- Only verified completed rentals can be reviewed
+- Both parties can review each other
+- Modern clean UI
+- Mobile responsive
+- Secure and scalable implementation
+- Prevent fake or duplicate reviews
+
+FEATURES TO IMPLEMENT:
+
+1. REVIEW ELIGIBILITY
+- Users can only submit a review after:
+  - rental status = completed
+  - payment completed
+- One review per completed transaction per user
+- Prevent duplicate submissions
+
+2. TWO-WAY REVIEWS
+Support:
+- Renter reviewing owner/provider
+- Owner/provider reviewing renter
+
+3. RATING SYSTEM
+- 1 to 5 star rating
+- Optional category ratings:
+  - Communication
+  - Cleanliness
+  - Accuracy
+  - Punctuality
+  - Overall experience
+
+4. REVIEW CONTENT
+Allow users to submit:
+- Star rating
+- Written review
+- Optional photos (future-ready structure)
+- Review date
+- Anonymous option (optional)
+
+5. DISPLAY REVIEWS
+Create review sections on:
+- User profile page
+- Product/rental listing page
+
+Display:
+- Average rating
+- Total number of reviews
+- Recent reviews
+- Reviewer name/avatar
+- Star breakdown
+
+6. REVIEW SUMMARY
+Automatically calculate:
+- Average rating
+- Rating distribution
+- Total reviews count
+
+Example:
+★★★★★ 80%
+★★★★☆ 15%
+★★★☆☆ 5%
+
+7. DATABASE STRUCTURE
+
+Create proper database models/tables:
+
+reviews
+- id
+- rental_id
+- reviewer_id
+- reviewee_id
+- listing_id
+- rating
+- communication_rating
+- cleanliness_rating
+- accuracy_rating
+- punctuality_rating
+- review_text
+- created_at
+- updated_at
+- is_hidden
+- moderation_status
+
+8. REVIEW MODERATION
+- Admin can:
+  - hide reviews
+  - delete inappropriate reviews
+  - flag suspicious reviews
+- Add report review feature
+
+9. UI/UX
+- Modern star rating component
+- Smooth animations
+- Responsive card layout
+- Empty states for no reviews
+- Success confirmation after submission
+
+10. NOTIFICATIONS
+- Notify users when they receive a review
+- Show review reminders after rental completion
+- Optional email notification
+
+11. SECURITY & VALIDATION
+- Only authenticated users can review
+- Validate completed rental ownership
+- Prevent spam reviews
+- Sanitize user input
+- Rate limiting for submissions
+
+12. PERFORMANCE
+- Optimize review queries
+- Cache average ratings if necessary
+- Paginate long review lists
+
+13. FUTURE-READY STRUCTURE
+Prepare architecture for future support:
+- photo uploads
+- review replies
+- AI moderation
+- review editing window
+- verified badges
+- sentiment analysis
+
+14. FRONTEND IMPLEMENTATION
+Create:
+- Review submission modal/page
+- Star rating UI
+- Reviews listing component
+- Ratings summary widget
+- User profile review section
+
+15. BACKEND IMPLEMENTATION
+Include:
+- API routes/endpoints
+- Validation
+- Database migrations
+- Authorization checks
+- Error handling
+
+16. TESTING
+Provide:
+- sample test data
+- testing flow
+- review edge cases
+
+At the end:
+- Explain database structure
+- Explain review permissions logic
+- Explain how average ratings are calculated
+- Explain how to test the feature locally
