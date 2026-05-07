@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ReviewsSection } from "@/components/ReviewsSection";
 import Colors from "@/constants/colors";
 import {
   CATEGORY_COLORS,
@@ -236,6 +237,10 @@ export default function ListingDetailScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>About this item</Text>
           <Text style={styles.description}>{listing.description}</Text>
+        </View>
+
+        <View style={styles.section}>
+          <ReviewsSection listingId={listing.id} />
         </View>
 
         {!isOwner && listing.status === "available" && (

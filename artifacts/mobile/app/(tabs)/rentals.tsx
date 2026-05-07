@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import { router } from "expo-router";
+import React, { useEffect, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -12,7 +13,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RentalCard } from "@/components/RentalCard";
 import Colors from "@/constants/colors";
-import { useRentals } from "@/context/RentalsContext";
+import { CURRENT_USER_ID, useRentals } from "@/context/RentalsContext";
+import { checkEligibility } from "@/lib/reviews";
 
 const C = Colors.light;
 
@@ -20,8 +22,30 @@ type Tab = "renting" | "lending";
 
 export default function RentalsScreen() {
   const insets = useSafeAreaInsets();
-  const { myRentals, myListings } = useRentals();
+  const { myRentals, myListings, currentUser } = useRentals();
   const [activeTab, setActiveTab] = useState<Tab>("renting");
+  const [eligibleListings, setEligibleListings] = useState<Set<string>>(new Set());
+
+  const userId = currentUser?.id ?? CURRENT_USER_ID;
+
+  useEffect(() => {
+    const completed = myRentals.filter(
+      (r) => r.status === "completed" && r.renterId === userId
+    );
+    if (completed.length === 0) return;
+
+    Promise.allSettled(
+      completed.map((r) => checkEligibility(r.listingId, userId))
+    ).then((results) => {
+      const eligible = new Set<string>();
+      results.forEach((result, i) => {
+        if (result.status === "fulfilled" && result.value) {
+          eligible.add(completed[i].listingId);
+        }
+      });
+      setEligibleListings(eligible);
+    });
+  }, [myRentals, userId]);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
@@ -106,7 +130,27 @@ export default function RentalsScreen() {
           showsVerticalScrollIndicator={false}
         >
           {displayItems.map((rental) => (
-            <RentalCard key={rental.id} rental={rental} type={activeTab} />
+            <View key={rental.id}>
+              <RentalCard rental={rental} type={activeTab} />
+              {activeTab === "renting" &&
+                rental.status === "completed" &&
+                eligibleListings.has(rental.listingId) && (
+                  <Pressable
+                    onPress={() =>
+                      router.push(
+                        `/review/${encodeURIComponent(rental.listingId)}?listingTitle=${encodeURIComponent(rental.listingTitle)}&revieweeId=${encodeURIComponent(rental.ownerId)}&revieweeName=${encodeURIComponent(rental.ownerName)}`
+                      )
+                    }
+                    style={({ pressed }) => [
+                      styles.reviewBtn,
+                      { opacity: pressed ? 0.8 : 1 },
+                    ]}
+                  >
+                    <Ionicons name="star-outline" size={15} color={C.tint} />
+                    <Text style={styles.reviewBtnText}>Leave a Review</Text>
+                  </Pressable>
+                )}
+            </View>
           ))}
         </ScrollView>
       )}
@@ -166,6 +210,24 @@ const styles = StyleSheet.create({
   },
   list: {
     paddingHorizontal: 20,
+  },
+  reviewBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: -6,
+    marginBottom: 12,
+    paddingVertical: 10,
+    backgroundColor: C.tintLight,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: C.tint + "30",
+  },
+  reviewBtnText: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: C.tint,
   },
   empty: {
     flex: 1,

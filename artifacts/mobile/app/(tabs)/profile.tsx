@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ReviewsSection } from "@/components/ReviewsSection";
 import Colors from "@/constants/colors";
 import { useRentals } from "@/context/RentalsContext";
 
@@ -217,6 +218,14 @@ export default function ProfileScreen() {
           </View>
         </View>
       )}
+
+      <View style={styles.section}>
+        <ReviewsSection
+          userId={currentUser.id}
+          showDistribution={false}
+          maxCards={3}
+        />
+      </View>
     </ScrollView>
   );
 }
