@@ -138,8 +138,9 @@ export default function ReviewScreen() {
       ]).start();
 
       setTimeout(() => router.back(), 1800);
-    } catch (err: any) {
-      setError(err?.message ?? "Could not submit review. Please try again.");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Could not submit review. Please try again.";
+      setError(msg);
     } finally {
       setSubmitting(false);
     }

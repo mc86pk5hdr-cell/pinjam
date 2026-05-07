@@ -131,43 +131,4 @@ router.get("/bookings/:id", async (req, res): Promise<void> => {
   res.json(booking);
 });
 
-// PATCH /api/bookings/:id/confirm
-// Called by the mobile client after a successful Cybersource payment redirect.
-// Transitions booking from pending_payment → confirmed.
-
-router.patch("/bookings/:id/confirm", async (req, res): Promise<void> => {
-  const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-
-  const [booking] = await db
-    .select()
-    .from(bookingsTable)
-    .where(eq(bookingsTable.id, raw));
-
-  if (!booking) {
-    res.status(404).json({ error: "Booking not found" });
-    return;
-  }
-
-  if (booking.status === "confirmed") {
-    res.json(booking); // idempotent
-    return;
-  }
-
-  if (booking.status !== "pending_payment") {
-    res.status(409).json({
-      error: `Cannot confirm a booking with status '${booking.status}'.`,
-    });
-    return;
-  }
-
-  const [updated] = await db
-    .update(bookingsTable)
-    .set({ status: "confirmed" })
-    .where(eq(bookingsTable.id, raw))
-    .returning();
-
-  req.log.info({ bookingId: raw }, "Booking confirmed");
-  res.json(updated);
-});
-
 export default router;

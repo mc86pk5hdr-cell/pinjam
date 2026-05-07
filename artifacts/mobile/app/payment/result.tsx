@@ -1,8 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   Platform,
   Pressable,
@@ -19,38 +20,29 @@ const C = Colors.light;
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
-async function confirmBookingAndRecord(
+/**
+ * Poll GET /api/bookings/:id until status leaves pending_payment
+ * (confirmed | cancelled | expired) or until the timeout expires.
+ * Returns the final booking object, or null on timeout.
+ */
+async function pollBookingConfirmation(
   bookingId: string,
-  addRental: ReturnType<typeof useRentals>["addRental"]
-) {
-  try {
-    // 1. Mark the booking as confirmed in the DB
-    const confirmRes = await fetch(`${API_BASE}/api/bookings/${bookingId}/confirm`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-    });
-    if (!confirmRes.ok) return; // already confirmed or expired — still show result
-
-    const booking = await confirmRes.json();
-
-    // 2. Add a local rental record so the Rentals tab updates immediately
-    const now = Date.now();
-    addRental({
-      bookingId: booking.id,
-      listingId: booking.listingId,
-      listingTitle: booking.listingTitle,
-      listingColor: "#6366F1", // default color — will be overridden by listing data
-      ownerId: booking.ownerId,
-      ownerName: "Owner", // not stored on booking; rental card uses ownerId
-      renterId: booking.renterId,
-      startDate: new Date(booking.startDate).getTime(),
-      endDate: new Date(booking.endDate).getTime(),
-      totalPrice: parseFloat(booking.totalAmount),
-      status: "active",
-    });
-  } catch {
-    // Non-critical — payment was already processed; just log silently
+  maxWaitMs = 30_000,
+  intervalMs = 2_500
+): Promise<Record<string, string> | null> {
+  const deadline = Date.now() + maxWaitMs;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, intervalMs));
+    try {
+      const res = await fetch(`${API_BASE}/api/bookings/${bookingId}`);
+      if (!res.ok) continue;
+      const booking: Record<string, string> = await res.json();
+      if (booking.status !== "pending_payment") return booking;
+    } catch {
+      // network hiccup — keep retrying
+    }
   }
+  return null;
 }
 
 export default function PaymentResultScreen() {
@@ -62,7 +54,9 @@ export default function PaymentResultScreen() {
   const { addRental } = useRentals();
   const scaleAnim = useRef(new Animated.Value(0.6)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
-  const confirmed = useRef(false);
+  const [polling, setPolling] = useState(false);
+  const [confirmedBooking, setConfirmedBooking] = useState<Record<string, string> | null>(null);
+  const pollingStarted = useRef(false);
 
   const isSuccess = status === "success";
   const isCancelled = status === "cancelled";
@@ -89,12 +83,36 @@ export default function PaymentResultScreen() {
     ]).start();
   }, []);
 
-  // Confirm booking in DB and add local rental on payment success
+  /**
+   * On success: poll the server until CyberSource's server-to-server callback
+   * has confirmed the booking, then register it locally in the Rentals context.
+   * The booking is confirmed by the server's /api/payments/callback endpoint
+   * (HMAC-verified), not by any client-side call.
+   */
   useEffect(() => {
-    if (isSuccess && bookingId && !confirmed.current) {
-      confirmed.current = true;
-      confirmBookingAndRecord(bookingId, addRental);
-    }
+    if (!isSuccess || !bookingId || pollingStarted.current) return;
+    pollingStarted.current = true;
+    setPolling(true);
+
+    pollBookingConfirmation(bookingId).then((booking) => {
+      setPolling(false);
+      if (!booking || booking.status !== "confirmed") return;
+      setConfirmedBooking(booking);
+
+      addRental({
+        bookingId: booking.id,
+        listingId: booking.listingId,
+        listingTitle: booking.listingTitle,
+        listingColor: "#6366F1",
+        ownerId: booking.ownerId,
+        ownerName: "Owner",
+        renterId: booking.renterId,
+        startDate: new Date(booking.startDate).getTime(),
+        endDate: new Date(booking.endDate).getTime(),
+        totalPrice: parseFloat(booking.totalAmount),
+        status: "active",
+      });
+    });
   }, [isSuccess, bookingId]);
 
   const handleViewRentals = () => {
@@ -176,6 +194,20 @@ export default function PaymentResultScreen() {
             <Text style={styles.refValue}>{bookingId.toUpperCase()}</Text>
           </View>
         ) : null}
+
+        {isSuccess && polling && (
+          <View style={styles.pollingRow}>
+            <ActivityIndicator size="small" color={C.tint} />
+            <Text style={styles.pollingText}>Verifying payment with bank...</Text>
+          </View>
+        )}
+
+        {isSuccess && !polling && confirmedBooking && (
+          <View style={styles.verifiedRow}>
+            <Ionicons name="shield-checkmark" size={14} color="#10B981" />
+            <Text style={styles.verifiedText}>Payment verified by bank</Text>
+          </View>
+        )}
       </Animated.View>
 
       <View style={styles.actions}>
@@ -261,6 +293,28 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: C.text,
     letterSpacing: 0.5,
+  },
+  pollingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 4,
+  },
+  pollingText: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+  },
+  verifiedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 4,
+  },
+  verifiedText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: "#10B981",
   },
   actions: {
     gap: 12,
