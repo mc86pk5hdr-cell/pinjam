@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -35,28 +35,34 @@ export default function RentalsScreen() {
 
   const userId = currentUser?.id ?? CURRENT_USER_ID;
 
-  useEffect(() => {
-    // Any rental that has a DB bookingId and whose rental period has ended
-    const reviewable = myRentals.filter(
-      (r) =>
-        !!r.bookingId &&
-        rentalPeriodEnded(r.endDate) &&
-        (r.renterId === userId || r.ownerId === userId)
-    );
-    if (reviewable.length === 0) return;
+  // Re-check eligibility every time the screen comes into focus so the
+  // "Leave a Review" CTA disappears immediately after a review is submitted.
+  useFocusEffect(
+    useCallback(() => {
+      const reviewable = myRentals.filter(
+        (r) =>
+          !!r.bookingId &&
+          rentalPeriodEnded(r.endDate) &&
+          (r.renterId === userId || r.ownerId === userId)
+      );
+      if (reviewable.length === 0) {
+        setEligibleBookings(new Set());
+        return;
+      }
 
-    Promise.allSettled(
-      reviewable.map((r) => checkBookingEligibility(r.bookingId!, userId))
-    ).then((results) => {
-      const eligible = new Set<string>();
-      results.forEach((result, i) => {
-        if (result.status === "fulfilled" && result.value.eligible === true) {
-          eligible.add(reviewable[i].bookingId!);
-        }
+      Promise.allSettled(
+        reviewable.map((r) => checkBookingEligibility(r.bookingId!, userId))
+      ).then((results) => {
+        const eligible = new Set<string>();
+        results.forEach((result, i) => {
+          if (result.status === "fulfilled" && result.value.eligible === true) {
+            eligible.add(reviewable[i].bookingId!);
+          }
+        });
+        setEligibleBookings(eligible);
       });
-      setEligibleBookings(eligible);
-    });
-  }, [myRentals, userId]);
+    }, [myRentals, userId])
+  );
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;

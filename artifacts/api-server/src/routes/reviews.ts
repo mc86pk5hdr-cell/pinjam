@@ -42,6 +42,11 @@ router.get("/reviews/eligibility", async (req, res): Promise<void> => {
     return;
   }
 
+  if (new Date(booking.endDate) > new Date()) {
+    res.json({ eligible: false, reason: "rental_not_ended" });
+    return;
+  }
+
   const isParticipant =
     booking.renterId === reviewerId || booking.ownerId === reviewerId;
   if (!isParticipant) {
@@ -117,6 +122,13 @@ router.post("/reviews", async (req, res): Promise<void> => {
     return;
   }
 
+  if (new Date(booking.endDate) > new Date()) {
+    res.status(422).json({
+      error: "Reviews can only be submitted after the rental period has ended.",
+    });
+    return;
+  }
+
   // Validate reviewer is a participant and derive reviewee
   const isRenter = booking.renterId === reviewerId;
   const isOwner = booking.ownerId === reviewerId;
@@ -154,23 +166,37 @@ router.post("/reviews", async (req, res): Promise<void> => {
   }
 
   const id = generateId();
-  await db.insert(reviewsTable).values({
-    id,
-    bookingId,
-    listingId: booking.listingId,
-    listingTitle: booking.listingTitle,
-    reviewerId,
-    reviewerName: reviewerName.trim().slice(0, 120),
-    reviewerRole,
-    revieweeId,
-    revieweeName,
-    rating,
-    communicationRating: communicationRating ?? null,
-    accuracyRating: accuracyRating ?? null,
-    punctualityRating: punctualityRating ?? null,
-    cleanlinessRating: cleanlinessRating ?? null,
-    reviewText: reviewText ? reviewText.trim().slice(0, 1000) : null,
-  });
+  try {
+    await db.insert(reviewsTable).values({
+      id,
+      bookingId,
+      listingId: booking.listingId,
+      listingTitle: booking.listingTitle,
+      reviewerId,
+      reviewerName: reviewerName.trim().slice(0, 120),
+      reviewerRole,
+      revieweeId,
+      revieweeName,
+      rating,
+      communicationRating: communicationRating ?? null,
+      accuracyRating: accuracyRating ?? null,
+      punctualityRating: punctualityRating ?? null,
+      cleanlinessRating: cleanlinessRating ?? null,
+      reviewText: reviewText ? reviewText.trim().slice(0, 1000) : null,
+    });
+  } catch (err: unknown) {
+    // Postgres unique-constraint violation (23505) — concurrent duplicate insert
+    if (
+      err &&
+      typeof err === "object" &&
+      "code" in err &&
+      (err as { code: string }).code === "23505"
+    ) {
+      res.status(409).json({ error: "You have already reviewed this booking." });
+      return;
+    }
+    throw err;
+  }
 
   const [review] = await db
     .select()
