@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -216,6 +217,13 @@ export function ImagePickerGrid({ onChange }: ImagePickerGridProps) {
   }
 
   function showAddOptions() {
+    // On web the file-picker must be triggered directly from the user gesture.
+    // Alert callbacks break the gesture chain, causing the browser to block the
+    // file input. Skip the sheet on web and open the gallery straight away.
+    if (Platform.OS === "web") {
+      pickImages("gallery");
+      return;
+    }
     Alert.alert("Add Photo", "Choose a source", [
       { text: "Camera", onPress: () => pickImages("camera") },
       { text: "Photo Library", onPress: () => pickImages("gallery") },
