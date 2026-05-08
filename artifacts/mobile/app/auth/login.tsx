@@ -23,13 +23,12 @@ const C = Colors.light;
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const { signIn, signInWithGoogle } = useAuth();
+  const { signIn } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
@@ -45,16 +44,6 @@ export default function LoginScreen() {
       Alert.alert("Login failed", err.message ?? "Something went wrong.");
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleGoogle = async () => {
-    setGoogleLoading(true);
-    try {
-      await signInWithGoogle();
-    } catch (err: any) {
-      Alert.alert("Google sign-in failed", err.message ?? "Something went wrong.");
-      setGoogleLoading(false);
     }
   };
 
@@ -150,32 +139,6 @@ export default function LoginScreen() {
               <ActivityIndicator color="#fff" size="small" />
             ) : (
               <Text style={styles.primaryBtnText}>Sign In</Text>
-            )}
-          </Pressable>
-
-          {/* Divider */}
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          {/* Google */}
-          <Pressable
-            onPress={handleGoogle}
-            disabled={googleLoading}
-            style={({ pressed }) => [
-              styles.googleBtn,
-              { opacity: pressed || googleLoading ? 0.8 : 1 },
-            ]}
-          >
-            {googleLoading ? (
-              <ActivityIndicator color={C.text} size="small" />
-            ) : (
-              <>
-                <Ionicons name="logo-google" size={18} color="#EA4335" />
-                <Text style={styles.googleBtnText}>Continue with Google</Text>
-              </>
             )}
           </Pressable>
         </View>
@@ -295,37 +258,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
     color: "#fff",
-  },
-  dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: C.separator,
-  },
-  dividerText: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    color: C.textTertiary,
-  },
-  googleBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    backgroundColor: C.card,
-    borderRadius: 12,
-    paddingVertical: 14,
-    borderWidth: 1.5,
-    borderColor: C.cardBorder,
-  },
-  googleBtnText: {
-    fontSize: 15,
-    fontFamily: "Inter_500Medium",
-    color: C.text,
   },
   switchRow: {
     flexDirection: "row",
