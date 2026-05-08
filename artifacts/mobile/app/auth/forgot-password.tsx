@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
@@ -34,12 +35,7 @@ export default function ForgotPasswordScreen() {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(
         email.trim().toLowerCase(),
-        {
-          redirectTo:
-            typeof window !== "undefined"
-              ? `${window.location.origin}/auth/reset-password`
-              : undefined,
-        }
+        { redirectTo: Linking.createURL("auth/reset-password") }
       );
       if (error) throw error;
       setSent(true);

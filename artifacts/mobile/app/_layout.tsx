@@ -6,9 +6,11 @@ import {
   useFonts,
 } from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import * as Linking from "expo-linking";
 import { Stack, router, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
+import { Alert } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -16,6 +18,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { RentalsProvider } from "@/context/RentalsContext";
+import { supabase } from "@/lib/supabase";
 import { setBaseUrl } from "@workspace/api-client-react";
 
 const apiHost = process.env.EXPO_PUBLIC_API_URL;
@@ -27,7 +30,7 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
-const AUTH_ROUTES = ["login", "signup", "forgot-password"];
+const AUTH_ROUTES = ["login", "signup", "forgot-password", "reset-password"];
 
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAuth();
@@ -41,6 +44,68 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     }
   }, [session, loading, segments]);
 
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        router.replace("/auth/reset-password");
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const parseHashFragment = (url: string): Record<string, string> => {
+      const hash = url.split("#")[1];
+      if (!hash) return {};
+      return Object.fromEntries(
+        hash.split("&").map((pair) => {
+          const [key, ...rest] = pair.split("=");
+          return [decodeURIComponent(key), decodeURIComponent(rest.join("="))];
+        })
+      );
+    };
+
+    const handleUrl = async ({ url }: { url: string }) => {
+      if (!url.includes("reset-password") && !url.includes("type=recovery")) return;
+      try {
+        const parsed = Linking.parse(url);
+        const code = parsed.queryParams?.code as string | undefined;
+
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) throw error;
+          router.replace("/auth/reset-password");
+          return;
+        }
+
+        const hashParams = parseHashFragment(url);
+        if (hashParams.access_token && hashParams.refresh_token) {
+          const { error } = await supabase.auth.setSession({
+            access_token: hashParams.access_token,
+            refresh_token: hashParams.refresh_token,
+          });
+          if (error) throw error;
+          router.replace("/auth/reset-password");
+          return;
+        }
+
+        throw new Error("No credentials found in reset link.");
+      } catch (err: any) {
+        Alert.alert(
+          "Link expired",
+          "Your password reset link has expired or is invalid. Please request a new one.",
+          [{ text: "OK", onPress: () => router.replace("/auth/forgot-password") }]
+        );
+      }
+    };
+
+    const sub = Linking.addEventListener("url", handleUrl);
+    Linking.getInitialURL().then((url) => {
+      if (url) handleUrl({ url });
+    });
+    return () => sub.remove();
+  }, []);
+
   if (loading) return null;
   return <>{children}</>;
 }
@@ -52,6 +117,7 @@ function RootLayoutNav() {
       <Stack.Screen name="auth/login" options={{ headerShown: false, animation: "fade" }} />
       <Stack.Screen name="auth/signup" options={{ headerShown: false, animation: "fade" }} />
       <Stack.Screen name="auth/forgot-password" options={{ headerShown: false }} />
+      <Stack.Screen name="auth/reset-password" options={{ headerShown: false, gestureEnabled: false }} />
 
       {/* App screens — wrapped by AuthGate */}
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
