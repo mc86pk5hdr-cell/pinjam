@@ -1,7 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
+import { useFocusEffect } from "expo-router";
+import React, { useCallback, useRef } from "react";
 import {
   FlatList,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Platform,
   StyleSheet,
   Text,
@@ -15,10 +18,37 @@ import { useRentals } from "@/context/RentalsContext";
 
 const C = Colors.light;
 
+let savedScrollOffset = 0;
+
 export default function SavedScreen() {
   const insets = useSafeAreaInsets();
   const { getSavedListings } = useRentals();
   const saved = getSavedListings();
+  const listRef = useRef<FlatList>(null);
+  const needsRestore = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      needsRestore.current = true;
+    }, [])
+  );
+
+  const handleContentSizeChange = useCallback(() => {
+    if (needsRestore.current && savedScrollOffset > 0 && listRef.current) {
+      listRef.current.scrollToOffset({
+        offset: savedScrollOffset,
+        animated: false,
+      });
+      needsRestore.current = false;
+    }
+  }, []);
+
+  const handleScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      savedScrollOffset = e.nativeEvent.contentOffset.y;
+    },
+    []
+  );
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
@@ -39,6 +69,7 @@ export default function SavedScreen() {
         </View>
       ) : (
         <FlatList
+          ref={listRef}
           data={saved}
           keyExtractor={(item) => item.id}
           numColumns={2}
@@ -46,6 +77,9 @@ export default function SavedScreen() {
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           contentInsetAdjustmentBehavior="automatic"
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+          onContentSizeChange={handleContentSizeChange}
           renderItem={({ item }) => (
             <View style={styles.cardWrapper}>
               <ListingCard listing={item} />

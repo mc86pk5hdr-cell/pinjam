@@ -1,9 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
-import React, { useMemo, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   FlatList,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -32,12 +34,39 @@ const CATEGORIES: { key: Category; label: string }[] = [
   { key: "other", label: "Other" },
 ];
 
+let savedExploreScrollOffset = 0;
+
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const { listings } = useRentals();
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(
     null
+  );
+  const listRef = useRef<FlatList>(null);
+  const needsRestore = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      needsRestore.current = true;
+    }, [])
+  );
+
+  const handleContentSizeChange = useCallback(() => {
+    if (needsRestore.current && savedExploreScrollOffset > 0 && listRef.current) {
+      listRef.current.scrollToOffset({
+        offset: savedExploreScrollOffset,
+        animated: false,
+      });
+      needsRestore.current = false;
+    }
+  }, []);
+
+  const handleScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      savedExploreScrollOffset = e.nativeEvent.contentOffset.y;
+    },
+    []
   );
 
   const filtered = useMemo(() => {
@@ -124,6 +153,7 @@ export default function ExploreScreen() {
         </View>
       ) : (
         <FlatList
+          ref={listRef}
           data={filtered}
           keyExtractor={(item) => item.id}
           numColumns={2}
@@ -131,6 +161,9 @@ export default function ExploreScreen() {
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           contentInsetAdjustmentBehavior="automatic"
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+          onContentSizeChange={handleContentSizeChange}
           renderItem={({ item }) => (
             <View style={styles.cardWrapper}>
               <ListingCard listing={item} />
