@@ -1,0 +1,157 @@
+You are implementing a complete authentication and user account system for the Pinjam rental marketplace app.
+
+STACK REQUIREMENTS
+- Use Supabase for:
+  - Authentication
+  - Database
+  - Storage
+- Ensure compatibility with Replit deployment.
+- Maintain clean, modular, production-ready code.
+
+AUTHENTICATION FEATURES
+
+1. Allow users to sign up and log in using:
+- Google Sign-In (OAuth)
+- Email and password
+
+2. Add:
+- Forgot password flow
+- Logout functionality
+- Persistent login sessions
+- Protected routes
+
+3. If a user signs in with Google for the first time:
+- Automatically create a user profile in the database.
+
+USER ACCOUNT MODEL
+
+Create a users/profile table with these fields:
+
+- id
+- full_name
+- username
+- email
+- phone_number
+- profile_photo
+- bio
+- joined_date
+- average_rating
+- total_reviews
+- completed_rentals
+- is_verified
+- created_at
+- updated_at
+
+APP LOGIC
+
+1. Every account can:
+- Rent items
+- List items for rent
+
+Do NOT separate users into renter/owner accounts.
+
+2. Only authenticated users can:
+- Create listings
+- Upload images
+- Send messages
+- Submit rental requests
+- Leave reviews
+
+3. Redirect unauthenticated users to login page when attempting protected actions.
+
+GOOGLE SIGN-IN
+
+Implement Google OAuth properly using Supabase Auth.
+
+Requirements:
+- Mobile-friendly flow
+- Works on desktop and mobile browsers
+- Proper callback handling
+- Session persistence after refresh
+- Error handling for failed sign-ins
+
+UI REQUIREMENTS
+
+Create:
+1. Login page
+2. Signup page
+3. Forgot password page
+4. User profile page
+5. Profile dropdown menu
+
+Profile dropdown should contain:
+- My Profile
+- My Listings
+- My Rentals
+- Messages
+- Settings
+- Logout
+
+NAVIGATION
+
+After login:
+- Show user avatar/profile in navbar
+- Hide login/signup buttons
+- Persist authentication state across refreshes
+
+LISTING REQUIREMENTS
+
+When users create a listing:
+- They must be logged in
+- Allow uploading multiple images
+- Minimum 1 image required
+- Maximum upload size:
+  - 10MB per image
+- Allow selecting one image as the default thumbnail
+
+DATABASE & STORAGE
+
+Use Supabase Storage for:
+- Profile photos
+- Listing images
+
+Store images securely with proper folder structure:
+- profile-photos/
+- listing-images/
+
+SECURITY
+
+Implement:
+- Form validation
+- Secure authentication handling
+- Rate limiting where applicable
+- Proper authorization checks
+- Sanitized inputs
+
+UX REQUIREMENTS
+
+Add:
+- Loading states
+- Toast notifications
+- Friendly error messages
+- Mobile responsive layout
+- Clean modern UI
+
+BONUS FEATURES IF POSSIBLE
+
+- Email verification
+- Username uniqueness validation
+- Profile editing
+- User verification badge placeholder
+- Activity timestamps
+
+IMPORTANT
+
+Keep the code modular and scalable because future features will include:
+- Messaging/chat
+- Reviews and ratings
+- Payment gateway integration
+- Booking calendar
+- Admin moderation
+- Notifications
+
+At the end:
+1. Explain how to configure Supabase keys in Replit Secrets.
+2. Explain how to configure Google OAuth callback URLs.
+3. Provide setup instructions step-by-step.
+4. Ensure the app runs successfully after implementation.
