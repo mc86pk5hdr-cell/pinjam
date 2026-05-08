@@ -20,6 +20,30 @@ import { supabase } from "@/lib/supabase";
 
 const C = Colors.light;
 
+type StrengthLevel = "none" | "weak" | "fair" | "strong";
+
+function getPasswordStrength(pw: string): StrengthLevel {
+  if (pw.length === 0) return "none";
+  const hasLower = /[a-z]/.test(pw);
+  const hasUpper = /[A-Z]/.test(pw);
+  const hasDigit = /[0-9]/.test(pw);
+  const hasSpecial = /[^a-zA-Z0-9]/.test(pw);
+  const variety = [hasLower, hasUpper, hasDigit, hasSpecial].filter(Boolean).length;
+
+  if (pw.length < 6 || variety < 2) return "weak";
+  if (pw.length >= 8 && variety >= 3) return "strong";
+  return "fair";
+}
+
+const STRENGTH_CONFIG: Record<
+  Exclude<StrengthLevel, "none">,
+  { label: string; color: string; bars: number }
+> = {
+  weak: { label: "Weak", color: C.error, bars: 1 },
+  fair: { label: "Fair", color: C.warning, bars: 2 },
+  strong: { label: "Strong", color: C.success, bars: 3 },
+};
+
 export default function ResetPasswordScreen() {
   const insets = useSafeAreaInsets();
   const [password, setPassword] = useState("");
@@ -27,13 +51,16 @@ export default function ResetPasswordScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const strength = getPasswordStrength(password);
+  const isStrongEnough = strength === "fair" || strength === "strong";
+
   const handleReset = async () => {
     if (!password || !confirmPassword) {
       Alert.alert("Missing fields", "Please fill in both password fields.");
       return;
     }
-    if (password.length < 6) {
-      Alert.alert("Weak password", "Password must be at least 6 characters.");
+    if (!isStrongEnough) {
+      Alert.alert("Weak password", "Please choose a stronger password.");
       return;
     }
     if (password !== confirmPassword) {
@@ -56,6 +83,8 @@ export default function ResetPasswordScreen() {
       setLoading(false);
     }
   };
+
+  const isSubmitDisabled = loading || !isStrongEnough;
 
   return (
     <KeyboardAvoidingView
@@ -100,6 +129,34 @@ export default function ResetPasswordScreen() {
                 />
               </Pressable>
             </View>
+
+            {strength !== "none" && (
+              <View style={styles.strengthContainer}>
+                <View style={styles.barsRow}>
+                  {[1, 2, 3].map((bar) => {
+                    const config = STRENGTH_CONFIG[strength as Exclude<StrengthLevel, "none">];
+                    const filled = bar <= config.bars;
+                    return (
+                      <View
+                        key={bar}
+                        style={[
+                          styles.bar,
+                          { backgroundColor: filled ? config.color : C.cardBorder },
+                        ]}
+                      />
+                    );
+                  })}
+                </View>
+                <Text
+                  style={[
+                    styles.strengthLabel,
+                    { color: STRENGTH_CONFIG[strength as Exclude<StrengthLevel, "none">].color },
+                  ]}
+                >
+                  {STRENGTH_CONFIG[strength as Exclude<StrengthLevel, "none">].label}
+                </Text>
+              </View>
+            )}
           </View>
 
           <View style={styles.fieldGroup}>
@@ -122,10 +179,10 @@ export default function ResetPasswordScreen() {
 
           <Pressable
             onPress={handleReset}
-            disabled={loading}
+            disabled={isSubmitDisabled}
             style={({ pressed }) => [
               styles.btn,
-              { opacity: pressed || loading ? 0.8 : 1 },
+              { opacity: pressed || isSubmitDisabled ? 0.5 : 1 },
             ]}
           >
             {loading ? (
@@ -196,6 +253,28 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   inputFlex: { flex: 1 },
+  strengthContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 2,
+  },
+  barsRow: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 4,
+  },
+  bar: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+  },
+  strengthLabel: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    minWidth: 40,
+    textAlign: "right",
+  },
   btn: {
     backgroundColor: C.tint,
     borderRadius: 12,
