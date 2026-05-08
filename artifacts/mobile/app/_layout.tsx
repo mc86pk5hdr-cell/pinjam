@@ -6,7 +6,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -14,10 +14,10 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { RentalsProvider } from "@/context/RentalsContext";
 import { setBaseUrl } from "@workspace/api-client-react";
 
-// Point the API client at the backend server
 const apiHost = process.env.EXPO_PUBLIC_API_URL;
 if (apiHost) {
   setBaseUrl(apiHost.replace(/\/+$/, ""));
@@ -27,9 +27,28 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
+function AuthGate({ children }: { children: React.ReactNode }) {
+  const { session, loading } = useAuth();
+
+  useEffect(() => {
+    if (!loading && !session) {
+      router.replace("/auth/login");
+    }
+  }, [session, loading]);
+
+  if (loading) return null;
+  return <>{children}</>;
+}
+
 function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
+      {/* Auth screens — no guard */}
+      <Stack.Screen name="auth/login" options={{ headerShown: false, animation: "fade" }} />
+      <Stack.Screen name="auth/signup" options={{ headerShown: false, animation: "fade" }} />
+      <Stack.Screen name="auth/forgot-password" options={{ headerShown: false }} />
+
+      {/* App screens — wrapped by AuthGate */}
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen
         name="listing/[id]"
@@ -110,13 +129,15 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
-          <RentalsProvider>
-            <GestureHandlerRootView>
-              <KeyboardProvider>
-                <RootLayoutNav />
-              </KeyboardProvider>
-            </GestureHandlerRootView>
-          </RentalsProvider>
+          <AuthProvider>
+            <RentalsProvider>
+              <GestureHandlerRootView>
+                <KeyboardProvider>
+                  <RootLayoutNav />
+                </KeyboardProvider>
+              </GestureHandlerRootView>
+            </RentalsProvider>
+          </AuthProvider>
         </QueryClientProvider>
       </ErrorBoundary>
     </SafeAreaProvider>

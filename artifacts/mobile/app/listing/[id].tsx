@@ -19,9 +19,9 @@ import { ReviewsSection } from "@/components/ReviewsSection";
 import Colors from "@/constants/colors";
 import {
   CATEGORY_COLORS,
-  CURRENT_USER_ID,
   useRentals,
 } from "@/context/RentalsContext";
+import { useAuth } from "@/context/AuthContext";
 import { getImageUrl } from "@/lib/storage";
 import { createBooking, initiatePayment } from "@workspace/api-client-react";
 import { getOrCreateConversation } from "@/lib/messaging";
@@ -55,6 +55,7 @@ export default function ListingDetailScreen() {
   const insets = useSafeAreaInsets();
   const { getListingById, isSaved, toggleSaved, addRental, currentUser } =
     useRentals();
+  const { user } = useAuth();
   const listing = getListingById(id);
   const [selectedDays, setSelectedDays] = useState(3);
   const [renting, setRenting] = useState(false);
@@ -73,7 +74,7 @@ export default function ListingDetailScreen() {
   }
 
   const saved = isSaved(listing.id);
-  const isOwner = listing.ownerId === CURRENT_USER_ID;
+  const isOwner = listing.ownerId === (user?.id ?? "");
   const iconName = CATEGORY_ICONS[listing.category] ?? "cube";
   const categoryColor = CATEGORY_COLORS[listing.category];
   const total = listing.pricePerDay * selectedDays;
@@ -92,7 +93,7 @@ export default function ListingDetailScreen() {
     setMessaging(true);
     try {
       const conv = await getOrCreateConversation({
-        initiatorId: currentUser?.id ?? CURRENT_USER_ID,
+        initiatorId: user?.id ?? currentUser?.id,
         initiatorName: currentUser?.name ?? "Guest",
         recipientId: listing.ownerId,
         recipientName: listing.ownerName,
@@ -128,7 +129,7 @@ export default function ListingDetailScreen() {
       const booking = await createBooking({
         listingId: listing.id,
         listingTitle: listing.title,
-        renterId: currentUser?.id ?? CURRENT_USER_ID,
+        renterId: user?.id ?? currentUser?.id ?? "",
         ownerId: listing.ownerId,
         startDate: startDate.toISOString(),
         endDate: endDate.toISOString(),

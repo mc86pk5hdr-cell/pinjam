@@ -6,6 +6,7 @@ import React, {
   useEffect,
   useState,
 } from "react";
+import { useAuth } from "@/context/AuthContext";
 
 export type Category =
   | "electronics"
@@ -70,7 +71,7 @@ export interface User {
   rating: number;
 }
 
-const CURRENT_USER_ID = "user_me";
+export const CURRENT_USER_ID = "user_me"; // fallback; real ID comes from AuthContext
 
 const MOCK_USER: User = {
   id: CURRENT_USER_ID,
@@ -293,6 +294,9 @@ interface RentalsContextType {
 const RentalsContext = createContext<RentalsContextType | undefined>(undefined);
 
 export function RentalsProvider({ children }: { children: React.ReactNode }) {
+  const { user, profile } = useAuth();
+  const currentUserId = user?.id ?? CURRENT_USER_ID;
+
   const [listings, setListings] = useState<Listing[]>(SEED_LISTINGS);
   const [myRentals, setMyRentals] = useState<Rental[]>(SEED_RENTALS);
   const [savedIds, setSavedIds] = useState<string[]>([]);
@@ -341,17 +345,18 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem("rentit_user", JSON.stringify(currentUser));
   }, [currentUser, loaded]);
 
-  const myListings = listings.filter((l) => l.ownerId === CURRENT_USER_ID);
+  const myListings = listings.filter((l) => l.ownerId === currentUserId);
 
   const addListing = useCallback(
     (
       data: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">
     ): string => {
+      const ownerName = profile?.full_name ?? currentUser.name;
       const newListing: Listing = {
         ...data,
         id: Date.now().toString() + Math.random().toString(36).substr(2, 6),
-        ownerId: CURRENT_USER_ID,
-        ownerName: currentUser.name,
+        ownerId: currentUserId,
+        ownerName,
         createdAt: Date.now(),
         rating: 0,
         reviewCount: 0,
@@ -359,7 +364,7 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
       setListings((prev) => [newListing, ...prev]);
       return newListing.id;
     },
-    [currentUser.name]
+    [currentUserId, profile?.full_name, currentUser.name]
   );
 
   const deleteListing = useCallback((id: string) => {
@@ -434,4 +439,4 @@ export function useRentals() {
   return context;
 }
 
-export { CATEGORY_COLORS, CURRENT_USER_ID };
+export { CATEGORY_COLORS };
