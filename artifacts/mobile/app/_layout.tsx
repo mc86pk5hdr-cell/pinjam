@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
 import { Stack, router, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Alert } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -18,6 +18,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { RentalsProvider } from "@/context/RentalsContext";
+import { useSaveNavigationPath, restoreSavedPath } from "@/hooks/useNavigationPersistence";
 import { supabase } from "@/lib/supabase";
 import { setBaseUrl } from "@workspace/api-client-react";
 
@@ -35,14 +36,37 @@ const AUTH_ROUTES = ["login", "signup", "forgot-password", "reset-password"];
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAuth();
   const segments = useSegments();
+  const hasRestored = useRef(false);
+  const userId = session?.user?.id ?? null;
+
+  useSaveNavigationPath(userId);
 
   useEffect(() => {
     if (loading) return;
     const onAuthScreen = segments[0] === "auth" && AUTH_ROUTES.includes(segments[1] as string);
-    if (!session && !onAuthScreen) {
-      router.replace("/auth/login");
+    if (!session || !userId) {
+      if (!onAuthScreen) {
+        hasRestored.current = false;
+        router.replace("/auth/login");
+      }
+      return;
     }
-  }, [session, loading, segments]);
+    if (!hasRestored.current) {
+      hasRestored.current = true;
+      Promise.all([
+        restoreSavedPath(userId),
+        Linking.getInitialURL(),
+      ]).then(([savedPath, initialUrl]) => {
+        const hasDeepLink =
+          !!initialUrl &&
+          !initialUrl.includes("reset-password") &&
+          !initialUrl.includes("type=recovery");
+        if (savedPath && !hasDeepLink) {
+          router.replace(savedPath);
+        }
+      });
+    }
+  }, [session, userId, loading, segments]);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
