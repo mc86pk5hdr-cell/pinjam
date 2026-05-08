@@ -35,14 +35,26 @@ const CATEGORIES: { key: Category; label: string }[] = [
 ];
 
 let savedExploreScrollOffset = 0;
+let savedExploreSearch = "";
+let savedExploreCategory: Category | null = null;
 
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const { listings } = useRentals();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(savedExploreSearch);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(
-    null
+    savedExploreCategory
   );
+
+  const handleSetSearch = useCallback((text: string) => {
+    savedExploreSearch = text;
+    setSearch(text);
+  }, []);
+
+  const handleSetCategory = useCallback((cat: Category | null) => {
+    savedExploreCategory = cat;
+    setSelectedCategory(cat);
+  }, []);
   const listRef = useRef<FlatList>(null);
   const needsRestore = useRef(false);
 
@@ -112,11 +124,11 @@ export default function ExploreScreen() {
           placeholder="Search items..."
           placeholderTextColor={C.textTertiary}
           value={search}
-          onChangeText={setSearch}
+          onChangeText={handleSetSearch}
           returnKeyType="search"
         />
         {search.length > 0 && (
-          <Pressable onPress={() => setSearch("")} hitSlop={8}>
+          <Pressable onPress={() => handleSetSearch("")} hitSlop={8}>
             <Ionicons name="close-circle" size={18} color={C.textTertiary} />
           </Pressable>
         )}
@@ -135,7 +147,7 @@ export default function ExploreScreen() {
             label={cat.label}
             selected={selectedCategory === cat.key}
             onPress={() =>
-              setSelectedCategory(
+              handleSetCategory(
                 selectedCategory === cat.key ? null : cat.key
               )
             }
