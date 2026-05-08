@@ -23,7 +23,7 @@ const C = Colors.light;
 
 export default function SignupScreen() {
   const insets = useSafeAreaInsets();
-  const { signUp } = useAuth();
+  const { signUp, signIn } = useAuth();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -49,12 +49,11 @@ export default function SignupScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setLoading(true);
     try {
-      await signUp(email.trim().toLowerCase(), password, fullName.trim());
-      Alert.alert(
-        "Account created!",
-        "Check your email to confirm your account, then sign in.",
-        [{ text: "OK", onPress: () => router.replace("/auth/login") }]
-      );
+      const normalizedEmail = email.trim().toLowerCase();
+      await signUp(normalizedEmail, password, fullName.trim());
+      // Sign in immediately after account creation
+      await signIn(normalizedEmail, password);
+      router.replace("/(tabs)");
     } catch (err: any) {
       Alert.alert("Sign up failed", err.message ?? "Something went wrong.");
     } finally {
