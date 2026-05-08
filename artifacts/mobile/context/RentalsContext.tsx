@@ -19,6 +19,13 @@ export type Category =
 
 export type ListingStatus = "available" | "rented" | "pending";
 
+export interface ListingImage {
+  localUri?: string;
+  objectPath: string;
+  isCover: boolean;
+  sortOrder: number;
+}
+
 export interface Listing {
   id: string;
   title: string;
@@ -27,6 +34,7 @@ export interface Listing {
   pricePerDay: number;
   location: string;
   imageColor: string;
+  images?: ListingImage[];
   ownerId: string;
   ownerName: string;
   status: ListingStatus;
@@ -272,7 +280,7 @@ interface RentalsContextType {
   currentUser: User;
   addListing: (
     listing: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">
-  ) => void;
+  ) => string;
   deleteListing: (id: string) => void;
   addRental: (rental: Omit<Rental, "id" | "createdAt">) => void;
   toggleSaved: (id: string) => void;
@@ -338,7 +346,7 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
   const addListing = useCallback(
     (
       data: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">
-    ) => {
+    ): string => {
       const newListing: Listing = {
         ...data,
         id: Date.now().toString() + Math.random().toString(36).substr(2, 6),
@@ -349,6 +357,7 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
         reviewCount: 0,
       };
       setListings((prev) => [newListing, ...prev]);
+      return newListing.id;
     },
     [currentUser.name]
   );

@@ -3,9 +3,9 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,12 +14,14 @@ import {
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ImagePickerGrid, type ImageItem } from "@/components/ImagePickerGrid";
 import Colors from "@/constants/colors";
 import {
   Category,
   CATEGORY_COLORS,
   useRentals,
 } from "@/context/RentalsContext";
+import { saveListingImages } from "@/lib/storage";
 
 const C = Colors.light;
 
@@ -43,35 +45,78 @@ export default function AddListingScreen() {
   const [category, setCategory] = useState<Category>("electronics");
   const [price, setPrice] = useState("");
   const [location, setLocation] = useState("");
+  const [images, setImages] = useState<ImageItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [showImageError, setShowImageError] = useState(false);
 
-  const isValid =
+  const isUploading = images.some((img) => img.uploading);
+  const hasUploadErrors = images.some((img) => img.error);
+  const readyImages = images.filter((img) => img.objectPath && !img.error);
+
+  const fieldsValid =
     title.trim().length > 0 &&
     description.trim().length > 0 &&
     price.length > 0 &&
     parseFloat(price) > 0 &&
     location.trim().length > 0;
 
-  const handleSubmit = () => {
-    if (!isValid) {
+  const isValid = fieldsValid && readyImages.length >= 1 && !isUploading;
+
+  const handleImagesChange = (next: ImageItem[]) => {
+    setImages(next);
+    if (next.some((img) => img.objectPath)) setShowImageError(false);
+  };
+
+  const handleSubmit = async () => {
+    if (!fieldsValid) {
       Alert.alert("Missing info", "Please fill in all fields.");
       return;
     }
+    if (readyImages.length === 0) {
+      setShowImageError(true);
+      return;
+    }
+    if (isUploading) {
+      Alert.alert("Please wait", "Images are still uploading.");
+      return;
+    }
+    if (hasUploadErrors) {
+      Alert.alert(
+        "Upload errors",
+        "Some images failed to upload. Remove them and try again."
+      );
+      return;
+    }
+
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setSubmitting(true);
-    setTimeout(() => {
-      addListing({
+
+    try {
+      const listingImages = readyImages.map((img, idx) => ({
+        objectPath: img.objectPath!,
+        sortOrder: idx,
+        isCover: img.isCover,
+      }));
+
+      const listingId = addListing({
         title: title.trim(),
         description: description.trim(),
         category,
         pricePerDay: parseFloat(price),
         location: location.trim(),
         imageColor: CATEGORY_COLORS[category],
+        images: listingImages,
         status: "available",
       });
-      setSubmitting(false);
+
+      await saveListingImages(listingId, listingImages).catch(() => {});
+
       router.back();
-    }, 500);
+    } catch {
+      Alert.alert("Error", "Could not save your listing. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -85,6 +130,17 @@ export default function AddListingScreen() {
       keyboardShouldPersistTaps="handled"
       bottomOffset={16}
     >
+      {/* Photos */}
+      <View style={styles.section}>
+        <ImagePickerGrid onChange={handleImagesChange} />
+        {showImageError && readyImages.length === 0 && (
+          <Text style={styles.fieldError}>
+            At least 1 photo is required to list your item.
+          </Text>
+        )}
+      </View>
+
+      {/* Item Name */}
       <View style={styles.section}>
         <Text style={styles.label}>Item Name</Text>
         <TextInput
@@ -97,6 +153,7 @@ export default function AddListingScreen() {
         />
       </View>
 
+      {/* Description */}
       <View style={styles.section}>
         <Text style={styles.label}>Description</Text>
         <TextInput
@@ -112,6 +169,7 @@ export default function AddListingScreen() {
         />
       </View>
 
+      {/* Category */}
       <View style={styles.section}>
         <Text style={styles.label}>Category</Text>
         <View style={styles.categoryGrid}>
@@ -150,6 +208,7 @@ export default function AddListingScreen() {
         </View>
       </View>
 
+      {/* Price */}
       <View style={styles.section}>
         <Text style={styles.label}>Price per Day ($)</Text>
         <TextInput
@@ -163,6 +222,7 @@ export default function AddListingScreen() {
         />
       </View>
 
+      {/* Location */}
       <View style={styles.section}>
         <Text style={styles.label}>Location</Text>
         <TextInput
@@ -175,18 +235,31 @@ export default function AddListingScreen() {
         />
       </View>
 
+      {/* Submit */}
       <Pressable
         onPress={handleSubmit}
-        disabled={submitting || !isValid}
+        disabled={submitting || isUploading}
         style={({ pressed }) => [
           styles.submitButton,
-          (!isValid || submitting) && styles.submitButtonDisabled,
+          (!isValid || submitting || isUploading) && styles.submitButtonDisabled,
           { opacity: pressed ? 0.9 : 1 },
         ]}
       >
-        <Ionicons name="add-circle-outline" size={20} color="#fff" />
+        {submitting ? (
+          <ActivityIndicator size="small" color="#fff" />
+        ) : (
+          <Ionicons
+            name={isUploading ? "cloud-upload-outline" : "add-circle-outline"}
+            size={20}
+            color="#fff"
+          />
+        )}
         <Text style={styles.submitText}>
-          {submitting ? "Adding..." : "List Item"}
+          {submitting
+            ? "Saving..."
+            : isUploading
+            ? "Uploading photos..."
+            : "List Item"}
         </Text>
       </Pressable>
     </KeyboardAwareScrollView>
@@ -209,6 +282,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
     color: C.text,
+  },
+  fieldError: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: C.error,
   },
   input: {
     backgroundColor: C.card,

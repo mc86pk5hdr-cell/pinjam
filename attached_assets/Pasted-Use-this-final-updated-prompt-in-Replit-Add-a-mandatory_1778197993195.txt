@@ -1,0 +1,80 @@
+Use this final updated prompt in Replit￼:
+
+⸻
+
+Add a mandatory multi-image upload feature to the item listing flow.
+
+Requirements:
+
+1. Users MUST upload at least 1 image before they can submit a listing.
+2. Users should be able to upload multiple images for a single item.
+3. Support:
+    * Drag and drop upload
+    * Mobile camera/gallery upload
+    * Multiple file selection
+4. Accepted formats:
+    * JPG
+    * JPEG
+    * PNG
+    * WEBP
+5. Maximum:
+    * Up to 10 images per listing
+    * Max 10MB per image
+6. Show image previews immediately after upload.
+7. Allow users to:
+    * Remove images
+    * Rearrange image order using drag-and-drop
+    * Select ANY uploaded image as the default/cover image at any time
+8. The selected default image should:
+    * Appear first in galleries and search results
+    * Be used as the thumbnail throughout the app
+    * Show a visible “Cover Photo” or “Default Photo” badge
+9. If no image is manually selected as default:
+    * Automatically use the first uploaded image
+10. Disable the “Submit Listing” button until:
+
+* Minimum 1 image uploaded
+* All required fields completed
+
+11. Add validation messages:
+
+* “Please upload at least 1 image.”
+* “Maximum 10 images allowed.”
+* “Image size cannot exceed 10MB.”
+
+12. Store uploaded images properly in the backend/database and associate them with the listing ID.
+13. Optimize uploaded images for faster loading while preserving quality.
+14. Ensure the feature works smoothly on both desktop and mobile.
+
+Suggested UX improvements:
+
+* Upload progress indicator
+* Loading spinner during upload
+* Image compression before upload if necessary
+* Lazy loading for gallery images
+* Smooth drag-and-drop reordering
+* Tap-to-select cover image on mobile
+
+Database structure suggestion:
+
+listings table
+
+listing_images table
+
+* id
+* listing_id
+* image_url
+* sort_order
+* is_cover
+* created_at
+
+Also:
+
+* Prevent submission if image upload is still in progress
+* Prevent duplicate image uploads
+* Add proper error handling if upload fails
+* Ensure uploads remain stable even on slower mobile connections
+* Ensure only ONE image can be marked as default/cover at a time
+
+Goal:
+Make the listing image experience feel similar to Facebook Marketplace, Airbnb, or Carousell — modern, intuitive, and mobile-friendly.

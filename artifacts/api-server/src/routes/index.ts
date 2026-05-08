@@ -4,6 +4,8 @@ import bookingsRouter from "./bookings";
 import paymentsRouter from "./payments";
 import conversationsRouter from "./conversations";
 import reviewsRouter from "./reviews";
+import listingsRouter from "./listings";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
@@ -12,5 +14,7 @@ router.use(bookingsRouter);
 router.use(paymentsRouter);
 router.use(conversationsRouter);
 router.use(reviewsRouter);
+router.use(listingsRouter);
+router.use(storageRouter);
 
 export default router;

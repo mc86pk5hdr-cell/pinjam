@@ -3,6 +3,7 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React from "react";
 import {
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -12,6 +13,7 @@ import {
 import { CATEGORY_COLORS, Listing } from "@/context/RentalsContext";
 import { useRentals } from "@/context/RentalsContext";
 import Colors from "@/constants/colors";
+import { getImageUrl } from "@/lib/storage";
 
 const C = Colors.light;
 
@@ -36,6 +38,9 @@ export function ListingCard({ listing, compact = false }: ListingCardProps) {
   const saved = isSaved(listing.id);
   const iconName = CATEGORY_ICONS[listing.category] ?? "cube";
 
+  const coverImage = listing.images?.find((img) => img.isCover) ?? listing.images?.[0];
+  const coverUri = coverImage ? getImageUrl(coverImage.objectPath) : null;
+
   const handleSave = (e: any) => {
     e.stopPropagation();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -59,17 +64,23 @@ export function ListingCard({ listing, compact = false }: ListingCardProps) {
         style={[
           styles.imageContainer,
           compact && styles.imageContainerCompact,
-          { backgroundColor: listing.imageColor + "18" },
+          !coverUri && { backgroundColor: listing.imageColor + "18" },
         ]}
       >
-        <View
-          style={[
-            styles.iconBadge,
-            { backgroundColor: listing.imageColor },
-          ]}
-        >
-          <Ionicons name={iconName as any} size={compact ? 22 : 28} color="#fff" />
-        </View>
+        {coverUri ? (
+          <Image
+            source={{ uri: coverUri }}
+            style={StyleSheet.absoluteFillObject}
+            resizeMode="cover"
+          />
+        ) : (
+          <View
+            style={[styles.iconBadge, { backgroundColor: listing.imageColor }]}
+          >
+            <Ionicons name={iconName as any} size={compact ? 22 : 28} color="#fff" />
+          </View>
+        )}
+
         {listing.status === "rented" && (
           <View style={styles.rentedBadge}>
             <Text style={styles.rentedText}>Rented</Text>

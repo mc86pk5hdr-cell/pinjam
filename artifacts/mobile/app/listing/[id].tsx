@@ -4,6 +4,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import {
   Alert,
+  FlatList,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -20,6 +22,7 @@ import {
   CURRENT_USER_ID,
   useRentals,
 } from "@/context/RentalsContext";
+import { getImageUrl } from "@/lib/storage";
 import { createBooking, initiatePayment } from "@workspace/api-client-react";
 import { getOrCreateConversation } from "@/lib/messaging";
 
@@ -74,6 +77,9 @@ export default function ListingDetailScreen() {
   const iconName = CATEGORY_ICONS[listing.category] ?? "cube";
   const categoryColor = CATEGORY_COLORS[listing.category];
   const total = listing.pricePerDay * selectedDays;
+  const sortedImages = [...(listing.images ?? [])].sort((a, b) =>
+    a.isCover === b.isCover ? a.sortOrder - b.sortOrder : a.isCover ? -1 : 1
+  );
 
   const handleSave = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -160,23 +166,54 @@ export default function ListingDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <View
-        style={[
-          styles.hero,
-          { backgroundColor: categoryColor + "15" },
-        ]}
-      >
-        <View style={[styles.heroIconBadge, { backgroundColor: categoryColor }]}>
-          <Ionicons name={iconName as any} size={48} color="#fff" />
-        </View>
-        <Pressable onPress={handleSave} style={styles.saveButton}>
-          <Ionicons
-            name={saved ? "heart" : "heart-outline"}
-            size={22}
-            color={saved ? "#EF4444" : C.text}
+      {/* Hero — real images or category icon fallback */}
+      {sortedImages.length > 0 ? (
+        <View style={styles.hero}>
+          <FlatList
+            data={sortedImages}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(item, i) => item.objectPath + i}
+            renderItem={({ item }) => (
+              <Image
+                source={{ uri: getImageUrl(item.objectPath) }}
+                style={styles.heroImage}
+                resizeMode="cover"
+              />
+            )}
           />
-        </Pressable>
-      </View>
+          {sortedImages.length > 1 && (
+            <View style={styles.imageDotRow}>
+              {sortedImages.map((_, i) => (
+                <View key={i} style={[styles.imageDot, i === 0 && styles.imageDotActive]} />
+              ))}
+            </View>
+          )}
+          <Pressable onPress={handleSave} style={styles.saveButton}>
+            <Ionicons
+              name={saved ? "heart" : "heart-outline"}
+              size={22}
+              color={saved ? "#EF4444" : "#fff"}
+            />
+          </Pressable>
+        </View>
+      ) : (
+        <View
+          style={[styles.hero, { backgroundColor: categoryColor + "15" }]}
+        >
+          <View style={[styles.heroIconBadge, { backgroundColor: categoryColor }]}>
+            <Ionicons name={iconName as any} size={48} color="#fff" />
+          </View>
+          <Pressable onPress={handleSave} style={styles.saveButton}>
+            <Ionicons
+              name={saved ? "heart" : "heart-outline"}
+              size={22}
+              color={saved ? "#EF4444" : C.text}
+            />
+          </Pressable>
+        </View>
+      )}
 
       <ScrollView
         contentContainerStyle={[
@@ -344,6 +381,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
+    overflow: "hidden",
+  },
+  heroImage: {
+    width: 390,
+    height: 260,
+  },
+  imageDotRow: {
+    position: "absolute",
+    bottom: 12,
+    flexDirection: "row",
+    gap: 5,
+    alignSelf: "center",
+  },
+  imageDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "rgba(255,255,255,0.5)",
+  },
+  imageDotActive: {
+    backgroundColor: "#fff",
+    width: 18,
   },
   heroIconBadge: {
     width: 100,
