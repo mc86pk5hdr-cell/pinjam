@@ -7,7 +7,7 @@ import {
 } from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
-import { Stack, router, useSegments } from "expo-router";
+import { Stack, router, usePathname, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useRef } from "react";
 import { Alert } from "react-native";
@@ -18,7 +18,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { RentalsProvider } from "@/context/RentalsContext";
-import { useSaveNavigationPath, restoreSavedPath } from "@/hooks/useNavigationPersistence";
+import { useSaveNavigationPath, restoreSavedPath, savePendingRedirect, consumePendingRedirect } from "@/hooks/useNavigationPersistence";
 import { supabase } from "@/lib/supabase";
 import { setBaseUrl } from "@workspace/api-client-react";
 
@@ -38,6 +38,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const segments = useSegments();
   const hasRestored = useRef(false);
   const userId = session?.user?.id ?? null;
+  const pathname = usePathname();
 
   useSaveNavigationPath(userId);
 
@@ -47,6 +48,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     if (!session || !userId) {
       if (!onAuthScreen) {
         hasRestored.current = false;
+        savePendingRedirect(pathname);
         router.replace("/auth/login");
       }
       return;
@@ -54,19 +56,21 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     if (!hasRestored.current) {
       hasRestored.current = true;
       Promise.all([
+        consumePendingRedirect(),
         restoreSavedPath(userId),
         Linking.getInitialURL(),
-      ]).then(([savedPath, initialUrl]) => {
+      ]).then(([pendingPath, savedPath, initialUrl]) => {
         const hasDeepLink =
           !!initialUrl &&
           !initialUrl.includes("reset-password") &&
           !initialUrl.includes("type=recovery");
-        if (savedPath && !hasDeepLink) {
-          router.replace(savedPath);
+        const destination = pendingPath ?? savedPath;
+        if (destination && !hasDeepLink) {
+          router.replace(destination);
         }
       });
     }
-  }, [session, userId, loading, segments]);
+  }, [session, userId, loading, segments, pathname]);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {

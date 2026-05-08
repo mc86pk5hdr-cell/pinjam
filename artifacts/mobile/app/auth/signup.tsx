@@ -63,10 +63,9 @@ export default function SignupScreen() {
           "We sent you a confirmation link. Tap it to verify your address, then come back to sign in.",
           [{ text: "OK", onPress: () => router.replace("/auth/login") }]
         );
-      } else {
-        // Session was issued immediately — navigate straight into the app.
-        router.replace("/(tabs)");
       }
+      // Session was issued immediately — AuthGate detects the new session
+      // and handles navigation (including any pending redirect).
     } catch (err: any) {
       Alert.alert("Sign up failed", err.message ?? "Something went wrong.");
     } finally {

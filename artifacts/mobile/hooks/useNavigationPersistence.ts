@@ -3,6 +3,7 @@ import { Href, useNavigationContainerRef, usePathname } from "expo-router";
 import { useEffect } from "react";
 
 const STORAGE_KEY_PREFIX = "nav_path_";
+const PENDING_REDIRECT_KEY = "nav_pending_redirect";
 
 const EXCLUDED_PATH_PREFIXES = ["/auth/", "/payment/", "/review/"];
 
@@ -45,6 +46,27 @@ export async function restoreSavedPath(userId: string): Promise<Href | null> {
   try {
     const stored = await AsyncStorage.getItem(getStorageKey(userId));
     if (!stored) return null;
+    if (!isValidAppPath(stored)) return null;
+    return stored as Href;
+  } catch {
+    return null;
+  }
+}
+
+export async function savePendingRedirect(path: string): Promise<void> {
+  try {
+    if (!isValidAppPath(path)) return;
+    await AsyncStorage.setItem(PENDING_REDIRECT_KEY, path);
+  } catch {
+    // ignore
+  }
+}
+
+export async function consumePendingRedirect(): Promise<Href | null> {
+  try {
+    const stored = await AsyncStorage.getItem(PENDING_REDIRECT_KEY);
+    if (!stored) return null;
+    await AsyncStorage.removeItem(PENDING_REDIRECT_KEY);
     if (!isValidAppPath(stored)) return null;
     return stored as Href;
   } catch {

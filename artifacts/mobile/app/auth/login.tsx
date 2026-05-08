@@ -39,7 +39,6 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await signIn(email.trim().toLowerCase(), password);
-      router.replace("/(tabs)");
     } catch (err: any) {
       Alert.alert("Login failed", err.message ?? "Something went wrong.");
     } finally {
