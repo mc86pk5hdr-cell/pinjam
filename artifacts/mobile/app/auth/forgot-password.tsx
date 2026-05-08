@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -19,12 +19,36 @@ import Colors from "@/constants/colors";
 import { supabase } from "@/lib/supabase";
 
 const C = Colors.light;
+const COOLDOWN = 30;
 
 export default function ForgotPasswordScreen() {
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [countdown, setCountdown] = useState(COOLDOWN);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const startCountdown = () => {
+    setCountdown(COOLDOWN);
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timerRef.current!);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   const handleSend = async () => {
     if (!email.trim()) {
@@ -39,12 +63,32 @@ export default function ForgotPasswordScreen() {
       );
       if (error) throw error;
       setSent(true);
+      startCountdown();
     } catch (err: any) {
       Alert.alert("Error", err.message ?? "Something went wrong.");
     } finally {
       setLoading(false);
     }
   };
+
+  const handleResend = async () => {
+    if (!canResend) return;
+    setResending(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        { redirectTo: Linking.createURL("auth/reset-password") }
+      );
+      if (error) throw error;
+      startCountdown();
+    } catch (err: any) {
+      Alert.alert("Error", err.message ?? "Something went wrong.");
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const canResend = countdown === 0 && !resending;
 
   return (
     <KeyboardAvoidingView
@@ -78,6 +122,25 @@ export default function ForgotPasswordScreen() {
             <Text style={styles.successText}>
               Check your inbox for a password reset link. It may take a minute.
             </Text>
+
+            {countdown > 0 ? (
+              <Text style={styles.countdownText}>
+                Resend available in {countdown}s
+              </Text>
+            ) : (
+              <Pressable
+                onPress={handleResend}
+                disabled={!canResend}
+                style={styles.resendBtn}
+              >
+                {resending ? (
+                  <ActivityIndicator color={C.tint} size="small" />
+                ) : (
+                  <Text style={styles.resendText}>Resend email</Text>
+                )}
+              </Pressable>
+            )}
+
             <Pressable
               onPress={() => router.replace("/auth/login")}
               style={styles.backToLogin}
@@ -230,8 +293,29 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 20,
   },
+  countdownText: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.textTertiary,
+    marginTop: 4,
+  },
+  resendBtn: {
+    marginTop: 4,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: C.tint,
+    paddingVertical: 11,
+    paddingHorizontal: 28,
+    alignItems: "center",
+    minWidth: 180,
+  },
+  resendText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: C.tint,
+  },
   backToLogin: {
-    marginTop: 8,
+    marginTop: 4,
     backgroundColor: C.tint,
     borderRadius: 12,
     paddingVertical: 13,
