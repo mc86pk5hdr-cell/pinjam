@@ -23,7 +23,7 @@ const C = Colors.light;
 
 export default function SignupScreen() {
   const insets = useSafeAreaInsets();
-  const { signUp, signIn } = useAuth();
+  const { signUp } = useAuth();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -50,10 +50,23 @@ export default function SignupScreen() {
     setLoading(true);
     try {
       const normalizedEmail = email.trim().toLowerCase();
-      await signUp(normalizedEmail, password, fullName.trim());
-      // Sign in immediately after account creation
-      await signIn(normalizedEmail, password);
-      router.replace("/(tabs)");
+      const { needsEmailConfirmation } = await signUp(
+        normalizedEmail,
+        password,
+        fullName.trim()
+      );
+      if (needsEmailConfirmation) {
+        // Supabase email confirmation is enabled — let the user know and send
+        // them to the login screen so they can sign in once confirmed.
+        Alert.alert(
+          "Check your email",
+          "We sent you a confirmation link. Tap it to verify your address, then come back to sign in.",
+          [{ text: "OK", onPress: () => router.replace("/auth/login") }]
+        );
+      } else {
+        // Session was issued immediately — navigate straight into the app.
+        router.replace("/(tabs)");
+      }
     } catch (err: any) {
       Alert.alert("Sign up failed", err.message ?? "Something went wrong.");
     } finally {

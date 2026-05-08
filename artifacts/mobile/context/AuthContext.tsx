@@ -29,7 +29,7 @@ interface AuthContextType {
   user: User | null;
   profile: Profile | null;
   loading: boolean;
-  signUp: (email: string, password: string, fullName: string) => Promise<void>;
+  signUp: (email: string, password: string, fullName: string) => Promise<{ needsEmailConfirmation: boolean }>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<void>;
@@ -111,13 +111,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email: string,
     password: string,
     fullName: string
-  ) => {
-    const { error } = await supabase.auth.signUp({
+  ): Promise<{ needsEmailConfirmation: boolean }> => {
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { full_name: fullName } },
     });
     if (error) throw error;
+    // When email confirmation is disabled in Supabase, a session is returned
+    // immediately and onAuthStateChange fires automatically — no separate
+    // signIn call is needed. When confirmation IS required, data.session is
+    // null and we surface that to the caller.
+    return { needsEmailConfirmation: !data.session };
   };
 
   const signIn = async (email: string, password: string) => {

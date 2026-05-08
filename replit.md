@@ -91,6 +91,18 @@ Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used b
 
 Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
 
+### `artifacts/mobile` — Expo / React Native app
+
+The mobile app uses **Supabase** for auth and data. One required one-time configuration step in the Supabase dashboard:
+
+**Disable email confirmation (required for demo / MVP)**
+1. Open your Supabase project → **Authentication → Settings**
+2. Under **Email Auth**, toggle **"Enable email confirmations"** to **off** and save.
+
+With this off, `supabase.auth.signUp()` returns a session immediately and the app logs the user in right after sign-up with no extra step. If this setting is left on, the app will still work — it shows a "Check your email" prompt and redirects to the login screen — but the immediate sign-in flow will not activate until the user confirms their address.
+
+---
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
