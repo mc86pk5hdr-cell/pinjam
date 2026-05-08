@@ -6,7 +6,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack, router } from "expo-router";
+import { Stack, router, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -27,14 +27,19 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
+const AUTH_ROUTES = ["login", "signup", "forgot-password"];
+
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAuth();
+  const segments = useSegments();
 
   useEffect(() => {
-    if (!loading && !session) {
+    if (loading) return;
+    const onAuthScreen = segments[0] === "auth" && AUTH_ROUTES.includes(segments[1] as string);
+    if (!session && !onAuthScreen) {
       router.replace("/auth/login");
     }
-  }, [session, loading]);
+  }, [session, loading, segments]);
 
   if (loading) return null;
   return <>{children}</>;
