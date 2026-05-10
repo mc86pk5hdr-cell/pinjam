@@ -11,6 +11,7 @@ import {
   getCategoryColor,
   normalizeCategorySlug,
 } from "@/constants/categories";
+import type { RentalPricingType } from "@/constants/pricing";
 
 export type Category = string;
 
@@ -29,7 +30,10 @@ export interface Listing {
   description: string;
   category: Category;
   subcategory?: string;
-  pricePerDay: number;
+  rentalPricingType: RentalPricingType;
+  rentalPrice: number;
+  /** @deprecated migrated to rentalPricingType + rentalPrice */
+  pricePerDay?: number;
   location: string;
   imageColor: string;
   images?: ListingImage[];
@@ -136,10 +140,17 @@ export const CATEGORY_COLORS: Record<string, string> = {
 };
 
 function migrateListings(raw: Listing[]): Listing[] {
-  return raw.map((l) => ({
-    ...l,
-    category: normalizeCategorySlug(l.category),
-  }));
+  return raw.map((l) => {
+    const migrated: Listing = {
+      ...l,
+      category: normalizeCategorySlug(l.category),
+    };
+    if (!migrated.rentalPricingType || !migrated.rentalPrice) {
+      migrated.rentalPricingType = "daily";
+      migrated.rentalPrice = l.pricePerDay ?? l.rentalPrice ?? 0;
+    }
+    return migrated;
+  });
 }
 
 const SEED_LISTINGS: Listing[] = [
@@ -149,7 +160,8 @@ const SEED_LISTINGS: Listing[] = [
     description:
       "Professional mirrorless camera with 28-70mm lens, 2 batteries, and charger. Perfect for events, travel, and portrait photography.",
     category: "cameras-drones",
-    pricePerDay: 85,
+    rentalPricingType: "daily",
+    rentalPrice: 85,
     location: "San Francisco, CA",
     imageColor: "#6366F1",
     ownerId: "user_2",
@@ -165,7 +177,8 @@ const SEED_LISTINGS: Listing[] = [
     description:
       "Complete 20V MAX cordless combo kit: drill, circular saw, reciprocating saw, jig saw, and oscillating tool. All batteries included.",
     category: "tools-equipment",
-    pricePerDay: 45,
+    rentalPricingType: "daily",
+    rentalPrice: 45,
     location: "Oakland, CA",
     imageColor: "#F59E0B",
     ownerId: "user_3",
@@ -181,7 +194,8 @@ const SEED_LISTINGS: Listing[] = [
     description:
       "REI Passage 4 tent, perfect for car camping or backpacking. Includes rainfly and footprint. Easy 20-min setup.",
     category: "outdoor-camping",
-    pricePerDay: 30,
+    rentalPricingType: "weekly",
+    rentalPrice: 120,
     location: "Berkeley, CA",
     imageColor: "#10B981",
     ownerId: "user_4",
@@ -197,7 +211,8 @@ const SEED_LISTINGS: Listing[] = [
     description:
       "2022 Tesla Model 3 Long Range. 358-mile range, autopilot, premium audio. Perfect for road trips and weekend getaways.",
     category: "vehicles",
-    pricePerDay: 120,
+    rentalPricingType: "daily",
+    rentalPrice: 120,
     location: "San Jose, CA",
     imageColor: "#3B82F6",
     ownerId: "user_5",
@@ -213,7 +228,8 @@ const SEED_LISTINGS: Listing[] = [
     description:
       "2023 Trek Marlin 7 hardtail mountain bike, size M/L. 29\" wheels, hydraulic disc brakes. Helmet included.",
     category: "bicycles",
-    pricePerDay: 35,
+    rentalPricingType: "hourly",
+    rentalPrice: 15,
     location: "Marin, CA",
     imageColor: "#EF4444",
     ownerId: "user_6",
@@ -229,7 +245,8 @@ const SEED_LISTINGS: Listing[] = [
     description:
       "4K/60fps drone with obstacle avoidance, 34-min flight time. Includes 2 batteries, ND filter set, and carry case.",
     category: "cameras-drones",
-    pricePerDay: 60,
+    rentalPricingType: "daily",
+    rentalPrice: 60,
     location: "Palo Alto, CA",
     imageColor: "#8B5CF6",
     ownerId: "user_7",
@@ -245,7 +262,8 @@ const SEED_LISTINGS: Listing[] = [
     description:
       "10'6\" all-around inflatable SUP. Includes pump, paddle, leash, and carry bag. Great for beginners and experts alike.",
     category: "outdoor-camping",
-    pricePerDay: 50,
+    rentalPricingType: "hourly",
+    rentalPrice: 25,
     location: "Santa Cruz, CA",
     imageColor: "#0EA5E9",
     ownerId: "user_8",
@@ -261,7 +279,8 @@ const SEED_LISTINGS: Listing[] = [
     description:
       "Professional telephoto zoom lens. Ideal for sports, wildlife, and portraits. Works with Nikon F-mount cameras.",
     category: "photography-equipment",
-    pricePerDay: 55,
+    rentalPricingType: "weekly",
+    rentalPrice: 200,
     location: "San Francisco, CA",
     imageColor: "#6366F1",
     ownerId: CURRENT_USER_ID,
@@ -277,7 +296,8 @@ const SEED_LISTINGS: Listing[] = [
     description:
       "Electric pressure washer. Perfect for decks, driveways, fences, and cars. Includes multiple spray nozzles.",
     category: "tools-equipment",
-    pricePerDay: 40,
+    rentalPricingType: "daily",
+    rentalPrice: 40,
     location: "Oakland, CA",
     imageColor: "#F59E0B",
     ownerId: CURRENT_USER_ID,
@@ -329,7 +349,7 @@ interface RentalsContextType {
   addListing: (
     listing: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">
   ) => string;
-  updateListing: (id: string, updates: Partial<Pick<Listing, "title" | "description" | "category" | "pricePerDay" | "location" | "status">>) => void;
+  updateListing: (id: string, updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "location" | "status">>) => void;
   deleteListing: (id: string) => Promise<void>;
   addRental: (rental: Omit<Rental, "id" | "createdAt">) => void;
   toggleSaved: (id: string) => void;
@@ -416,7 +436,7 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateListing = useCallback(
-    (id: string, updates: Partial<Pick<Listing, "title" | "description" | "category" | "pricePerDay" | "location" | "status">>) => {
+    (id: string, updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "location" | "status">>) => {
       setListings((prev) =>
         prev.map((l) => (l.id === id ? { ...l, ...updates } : l))
       );

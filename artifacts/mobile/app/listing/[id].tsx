@@ -18,6 +18,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ReviewsSection } from "@/components/ReviewsSection";
 import Colors from "@/constants/colors";
 import { getCategoryIcon, getCategoryLabel } from "@/constants/categories";
+import {
+  DURATION_OPTIONS,
+  computeEquivalentDays,
+  formatTotalLabel,
+  formatListingPrice,
+  getPricingUnitShort,
+} from "@/constants/pricing";
 import { useRentals } from "@/context/RentalsContext";
 import { useAuth } from "@/context/AuthContext";
 import { getImageUrl } from "@/lib/storage";
@@ -35,7 +42,10 @@ export default function ListingDetailScreen() {
     useRentals();
   const { user, profile } = useAuth();
   const listing = getListingById(id);
-  const [selectedDays, setSelectedDays] = useState(3);
+  const pricingType = listing?.rentalPricingType ?? "daily";
+  const durationOptions = DURATION_OPTIONS[pricingType];
+  const defaultQty = durationOptions[Math.floor(durationOptions.length / 2)] ?? durationOptions[0];
+  const [selectedQuantity, setSelectedQuantity] = useState(defaultQty);
   const [renting, setRenting] = useState(false);
   const [rentingStep, setRentingStep] = useState("");
   const [messaging, setMessaging] = useState(false);
@@ -63,7 +73,9 @@ export default function ListingDetailScreen() {
   const canEdit = isOwner || isAdmin;
   const iconName = getCategoryIcon(listing.category);
   const categoryColor = listing.imageColor;
-  const total = listing.pricePerDay * selectedDays;
+  const rentalPrice = listing.rentalPrice ?? listing.pricePerDay ?? 0;
+  const total = rentalPrice * selectedQuantity;
+  const unitShort = getPricingUnitShort(pricingType);
   const sortedImages = [...(listing.images ?? [])].sort((a, b) =>
     a.isCover === b.isCover ? a.sortOrder - b.sortOrder : a.isCover ? -1 : 1
   );
@@ -119,9 +131,9 @@ export default function ListingDetailScreen() {
       // Step 1: Create a pending booking
       setRentingStep("Creating booking...");
       const now = Date.now();
+      const equivalentDays = computeEquivalentDays(selectedQuantity, pricingType);
       const startDate = new Date(now + 86400000); // tomorrow
-      const endDate = new Date(now + 86400000 * (selectedDays + 1));
-
+      const endDate = new Date(now + 86400000 * (equivalentDays + 1));
       const booking = await createBooking({
         listingId: listing.id,
         listingTitle: listing.title,
@@ -129,8 +141,8 @@ export default function ListingDetailScreen() {
         ownerId: listing.ownerId,
         startDate: startDate.toISOString(),
         endDate: endDate.toISOString(),
-        days: selectedDays,
-        pricePerDay: listing.pricePerDay,
+        days: equivalentDays,
+        pricePerDay: total / equivalentDays,
         totalAmount: total,
         currency: "USD",
       });
@@ -281,25 +293,25 @@ export default function ListingDetailScreen() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Select duration</Text>
             <View style={styles.daysRow}>
-              {[1, 2, 3, 5, 7, 14].map((d) => (
+              {durationOptions.map((qty) => (
                 <Pressable
-                  key={d}
+                  key={qty}
                   onPress={() => {
                     Haptics.selectionAsync();
-                    setSelectedDays(d);
+                    setSelectedQuantity(qty);
                   }}
                   style={[
                     styles.dayChip,
-                    selectedDays === d && styles.dayChipSelected,
+                    selectedQuantity === qty && styles.dayChipSelected,
                   ]}
                 >
                   <Text
                     style={[
                       styles.dayChipText,
-                      selectedDays === d && styles.dayChipTextSelected,
+                      selectedQuantity === qty && styles.dayChipTextSelected,
                     ]}
                   >
-                    {d}d
+                    {qty}{unitShort}
                   </Text>
                 </Pressable>
               ))}
@@ -333,7 +345,7 @@ export default function ListingDetailScreen() {
           >
             <View>
               <Text style={styles.footerLabel}>
-                Total for {selectedDays} day{selectedDays !== 1 ? "s" : ""}
+                {formatTotalLabel(selectedQuantity, pricingType)}
               </Text>
               <Text style={styles.footerPrice}>${total}</Text>
             </View>
@@ -384,8 +396,9 @@ export default function ListingDetailScreen() {
                 <Text style={styles.ownerFooterText}>This is your listing</Text>
               )}
               <View style={styles.priceDisplay}>
-                <Text style={styles.footerPrice}>${listing.pricePerDay}</Text>
-                <Text style={styles.footerLabel}>/day</Text>
+                <Text style={styles.footerPrice}>
+                  {formatListingPrice(rentalPrice, pricingType)}
+                </Text>
               </View>
             </View>
             <View style={styles.footerActions}>

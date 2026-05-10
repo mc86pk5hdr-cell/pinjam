@@ -11,6 +11,7 @@ import {
 } from "react-native";
 
 import { getCategoryIcon } from "@/constants/categories";
+import { formatListingPrice } from "@/constants/pricing";
 import { Listing, useRentals } from "@/context/RentalsContext";
 import Colors from "@/constants/colors";
 import { getImageUrl } from "@/lib/storage";
@@ -96,8 +97,12 @@ export function ListingCard({ listing, compact = false }: ListingCardProps) {
         </Text>
         <View style={styles.footer}>
           <View style={styles.priceRow}>
-            <Text style={styles.price}>${listing.pricePerDay}</Text>
-            <Text style={styles.perDay}>/day</Text>
+            <Text style={styles.price}>
+              {formatListingPrice(
+                listing.rentalPrice ?? listing.pricePerDay ?? 0,
+                listing.rentalPricingType ?? "daily"
+              )}
+            </Text>
           </View>
           {listing.reviewCount > 0 && (
             <View style={styles.ratingRow}>
@@ -208,11 +213,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "Inter_700Bold",
     color: C.tint,
-  },
-  perDay: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    color: C.textSecondary,
   },
   ratingRow: {
     flexDirection: "row",

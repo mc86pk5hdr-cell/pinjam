@@ -12,6 +12,8 @@ export const bookingsTable = pgTable("bookings", {
   endDate: timestamp("end_date", { withTimezone: true }).notNull(),
   days: integer("days").notNull(),
   pricePerDay: numeric("price_per_day", { precision: 10, scale: 2 }).notNull(),
+  rentalPricingType: text("rental_pricing_type").notNull().default("daily"),
+  rentalPrice: numeric("rental_price", { precision: 10, scale: 2 }),
   totalAmount: numeric("total_amount", { precision: 10, scale: 2 }).notNull(),
   currency: text("currency").notNull().default("USD"),
   // status: pending_payment | confirmed | cancelled | expired | failed

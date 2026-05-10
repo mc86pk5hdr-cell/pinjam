@@ -16,6 +16,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CategoryPicker } from "@/components/CategoryPicker";
 import Colors from "@/constants/colors";
 import {
+  PRICING_TYPES,
+  type RentalPricingType,
+} from "@/constants/pricing";
+import {
   ListingStatus,
   useRentals,
 } from "@/context/RentalsContext";
@@ -38,7 +42,12 @@ export default function EditListingScreen() {
   const [title, setTitle] = useState(listing?.title ?? "");
   const [description, setDescription] = useState(listing?.description ?? "");
   const [category, setCategory] = useState<string>(listing?.category ?? "others");
-  const [price, setPrice] = useState(listing?.pricePerDay?.toString() ?? "");
+  const [pricingType, setPricingType] = useState<RentalPricingType>(
+    listing?.rentalPricingType ?? "daily"
+  );
+  const [rentalPrice, setRentalPrice] = useState(
+    (listing?.rentalPrice ?? listing?.pricePerDay ?? "").toString()
+  );
   const [location, setLocation] = useState(listing?.location ?? "");
   const [status, setStatus] = useState<ListingStatus>(listing?.status ?? "available");
   const [submitting, setSubmitting] = useState(false);
@@ -56,8 +65,8 @@ export default function EditListingScreen() {
   const isValid =
     title.trim().length > 0 &&
     description.trim().length > 0 &&
-    price.length > 0 &&
-    parseFloat(price) > 0 &&
+    rentalPrice.length > 0 &&
+    parseFloat(rentalPrice) > 0 &&
     location.trim().length > 0 &&
     !!category;
 
@@ -75,7 +84,8 @@ export default function EditListingScreen() {
         title: title.trim(),
         description: description.trim(),
         category,
-        pricePerDay: parseFloat(price),
+        rentalPricingType: pricingType,
+        rentalPrice: parseFloat(rentalPrice),
         location: location.trim(),
         status,
       });
@@ -207,15 +217,45 @@ export default function EditListingScreen() {
         </View>
       </View>
 
+      {/* Rental Duration Type */}
+      <View style={styles.section}>
+        <Text style={styles.label}>Rental Duration</Text>
+        <View style={styles.radioGroup}>
+          {PRICING_TYPES.map((pt) => {
+            const selected = pricingType === pt.value;
+            return (
+              <Pressable
+                key={pt.value}
+                onPress={() => { setPricingType(pt.value); setError(null); }}
+                style={({ pressed }) => [
+                  styles.radioRow,
+                  selected && styles.radioRowSelected,
+                  { opacity: pressed ? 0.85 : 1 },
+                ]}
+              >
+                <View style={[styles.radioCircle, selected && styles.radioCircleSelected]}>
+                  {selected && <View style={styles.radioInner} />}
+                </View>
+                <Text style={[styles.radioLabel, selected && styles.radioLabelSelected]}>
+                  {pt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
       {/* Price */}
       <View style={styles.section}>
-        <Text style={styles.label}>Price per Day ($)</Text>
+        <Text style={styles.label}>
+          {PRICING_TYPES.find((p) => p.value === pricingType)?.label} Price ($)
+        </Text>
         <TextInput
           style={styles.input}
           placeholder="0.00"
           placeholderTextColor={C.textTertiary}
-          value={price}
-          onChangeText={(v) => { setPrice(v); setError(null); }}
+          value={rentalPrice}
+          onChangeText={(v) => { setRentalPrice(v); setError(null); }}
           keyboardType="decimal-pad"
           returnKeyType="next"
         />
@@ -419,5 +459,50 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
     color: "#fff",
+  },
+  radioGroup: {
+    gap: 8,
+  },
+  radioRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.cardBorder,
+    backgroundColor: C.card,
+  },
+  radioRowSelected: {
+    borderColor: C.text,
+    backgroundColor: C.background,
+  },
+  radioCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: C.textTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioCircleSelected: {
+    borderColor: C.text,
+  },
+  radioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: C.text,
+  },
+  radioLabel: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+  },
+  radioLabelSelected: {
+    fontFamily: "Inter_600SemiBold",
+    color: C.text,
   },
 });
