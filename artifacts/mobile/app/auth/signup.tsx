@@ -64,8 +64,9 @@ export default function SignupScreen() {
         setInfoMessage(
           "We sent a confirmation link to " + normalizedEmail + ". Tap it to verify your address, then come back to sign in."
         );
+      } else {
+        router.replace("/(tabs)" as any);
       }
-      // If no confirmation needed, AuthGate detects the new session and navigates automatically.
     } catch (err: any) {
       setError(err.message ?? "Something went wrong. Please try again.");
     } finally {
