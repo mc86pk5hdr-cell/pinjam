@@ -282,6 +282,7 @@ interface RentalsContextType {
   addListing: (
     listing: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">
   ) => string;
+  updateListing: (id: string, updates: Partial<Pick<Listing, "title" | "description" | "category" | "pricePerDay" | "location" | "status">>) => void;
   deleteListing: (id: string) => void;
   addRental: (rental: Omit<Rental, "id" | "createdAt">) => void;
   toggleSaved: (id: string) => void;
@@ -367,6 +368,15 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
     [currentUserId, profile?.full_name, currentUser.name]
   );
 
+  const updateListing = useCallback(
+    (id: string, updates: Partial<Pick<Listing, "title" | "description" | "category" | "pricePerDay" | "location" | "status">>) => {
+      setListings((prev) =>
+        prev.map((l) => (l.id === id ? { ...l, ...updates } : l))
+      );
+    },
+    []
+  );
+
   const deleteListing = useCallback((id: string) => {
     setListings((prev) => prev.filter((l) => l.id !== id));
   }, []);
@@ -417,6 +427,7 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
         savedIds,
         currentUser,
         addListing,
+        updateListing,
         deleteListing,
         addRental,
         toggleSaved,

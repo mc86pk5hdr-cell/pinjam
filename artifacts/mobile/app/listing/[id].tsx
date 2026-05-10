@@ -73,8 +73,11 @@ export default function ListingDetailScreen() {
     );
   }
 
+  const { profile } = useAuth();
   const saved = isSaved(listing.id);
   const isOwner = listing.ownerId === (user?.id ?? "");
+  const isAdmin = profile?.is_admin === true;
+  const canEdit = isOwner || isAdmin;
   const iconName = CATEGORY_ICONS[listing.category] ?? "cube";
   const categoryColor = CATEGORY_COLORS[listing.category];
   const total = listing.pricePerDay * selectedDays;
@@ -359,13 +362,32 @@ export default function ListingDetailScreen() {
         </View>
       )}
 
-      {isOwner && (
+      {canEdit && (
         <View style={[styles.footer, { paddingBottom: bottomPad + 16 }]}>
-          <Text style={styles.ownerFooterText}>This is your listing</Text>
-          <View style={styles.priceDisplay}>
-            <Text style={styles.footerPrice}>${listing.pricePerDay}</Text>
-            <Text style={styles.footerLabel}>/day</Text>
+          <View>
+            {isAdmin && !isOwner ? (
+              <View style={styles.adminTagRow}>
+                <Ionicons name="shield-checkmark" size={13} color={C.tint} />
+                <Text style={styles.adminTagText}>Admin editing</Text>
+              </View>
+            ) : (
+              <Text style={styles.ownerFooterText}>This is your listing</Text>
+            )}
+            <View style={styles.priceDisplay}>
+              <Text style={styles.footerPrice}>${listing.pricePerDay}</Text>
+              <Text style={styles.footerLabel}>/day</Text>
+            </View>
           </View>
+          <Pressable
+            onPress={() => router.push(`/edit-listing/${listing.id}`)}
+            style={({ pressed }) => [
+              styles.editButton,
+              { opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            <Ionicons name="create-outline" size={18} color="#fff" />
+            <Text style={styles.editButtonText}>Edit</Text>
+          </Pressable>
         </View>
       )}
     </View>
@@ -649,5 +671,35 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "baseline",
     gap: 4,
+  },
+  adminTagRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginBottom: 2,
+  },
+  adminTagText: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    color: C.tint,
+  },
+  editButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: C.tint,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    shadowColor: C.tint,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  editButtonText: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: "#fff",
   },
 });

@@ -22,6 +22,7 @@ export interface Profile {
   total_reviews: number;
   completed_rentals: number;
   is_verified: boolean;
+  is_admin: boolean;
 }
 
 interface AuthContextType {
