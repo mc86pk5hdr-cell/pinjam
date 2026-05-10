@@ -11,6 +11,7 @@ import {
   getCategoryColor,
   normalizeCategorySlug,
 } from "@/constants/categories";
+import { migrateToSupportedPricingType } from "@/constants/pricing";
 import type { RentalPricingType } from "@/constants/pricing";
 
 export type Category = string;
@@ -148,6 +149,8 @@ function migrateListings(raw: Listing[]): Listing[] {
     if (!migrated.rentalPricingType || !migrated.rentalPrice) {
       migrated.rentalPricingType = "daily";
       migrated.rentalPrice = l.pricePerDay ?? l.rentalPrice ?? 0;
+    } else {
+      migrated.rentalPricingType = migrateToSupportedPricingType(migrated.rentalPricingType);
     }
     return migrated;
   });
@@ -228,8 +231,8 @@ const SEED_LISTINGS: Listing[] = [
     description:
       "2023 Trek Marlin 7 hardtail mountain bike, size M/L. 29\" wheels, hydraulic disc brakes. Helmet included.",
     category: "bicycles",
-    rentalPricingType: "hourly",
-    rentalPrice: 15,
+    rentalPricingType: "daily",
+    rentalPrice: 35,
     location: "Marin, CA",
     imageColor: "#EF4444",
     ownerId: "user_6",
@@ -262,8 +265,8 @@ const SEED_LISTINGS: Listing[] = [
     description:
       "10'6\" all-around inflatable SUP. Includes pump, paddle, leash, and carry bag. Great for beginners and experts alike.",
     category: "outdoor-camping",
-    rentalPricingType: "hourly",
-    rentalPrice: 25,
+    rentalPricingType: "daily",
+    rentalPrice: 50,
     location: "Santa Cruz, CA",
     imageColor: "#0EA5E9",
     ownerId: "user_8",

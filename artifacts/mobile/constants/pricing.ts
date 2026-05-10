@@ -1,4 +1,4 @@
-export type RentalPricingType = "hourly" | "daily" | "weekly" | "monthly";
+export type RentalPricingType = "daily" | "weekly" | "monthly";
 
 export interface PricingTypeDef {
   value: RentalPricingType;
@@ -9,14 +9,12 @@ export interface PricingTypeDef {
 }
 
 export const PRICING_TYPES: PricingTypeDef[] = [
-  { value: "hourly",  label: "Hourly",  unit: "hour",  unitPlural: "hours",  unitShort: "hr"  },
   { value: "daily",   label: "Daily",   unit: "day",   unitPlural: "days",   unitShort: "day" },
   { value: "weekly",  label: "Weekly",  unit: "week",  unitPlural: "weeks",  unitShort: "wk"  },
   { value: "monthly", label: "Monthly", unit: "month", unitPlural: "months", unitShort: "mo"  },
 ];
 
 export const DURATION_OPTIONS: Record<RentalPricingType, number[]> = {
-  hourly:  [1, 2, 3, 4, 8],
   daily:   [1, 2, 3, 5, 7, 14],
   weekly:  [1, 2, 4],
   monthly: [1, 2, 3, 6],
@@ -32,6 +30,12 @@ export function getPricingLabel(type: RentalPricingType): string {
 
 export function getPricingUnitShort(type: RentalPricingType): string {
   return getPricingDef(type).unitShort;
+}
+
+export function migrateToSupportedPricingType(type: string): RentalPricingType {
+  if (type === "hourly") return "daily";
+  if (type === "daily" || type === "weekly" || type === "monthly") return type;
+  return "daily";
 }
 
 export function formatListingPrice(
