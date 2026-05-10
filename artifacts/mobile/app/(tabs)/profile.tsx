@@ -5,7 +5,6 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Platform,
   Pressable,
@@ -52,7 +51,15 @@ export default function ProfileScreen() {
   const [phone, setPhone] = useState(profile?.phone_number ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
@@ -72,6 +79,7 @@ export default function ProfileScreen() {
     : "";
 
   const handleSave = async () => {
+    setSaveError(null);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setSaving(true);
     try {
@@ -82,30 +90,28 @@ export default function ProfileScreen() {
       });
       setEditing(false);
     } catch (err: any) {
-      Alert.alert("Error", err.message ?? "Could not save profile.");
+      setSaveError(err.message ?? "Could not save profile. Please try again.");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleLogout = () => {
-    Alert.alert("Sign out", "Are you sure you want to sign out?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Sign Out",
-        style: "destructive",
-        onPress: async () => {
-          await signOut();
-          router.replace("/auth/login");
-        },
-      },
-    ]);
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+      router.replace("/auth/login");
+    } finally {
+      setSigningOut(false);
+      setConfirmSignOut(false);
+    }
   };
 
   const handlePickAvatar = async () => {
+    setAvatarError(null);
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission required", "Photo library access is needed.");
+      setAvatarError("Photo library access is needed to change your photo.");
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -134,22 +140,10 @@ export default function ProfileScreen() {
       const { data } = supabase.storage.from("avatars").getPublicUrl(path);
       await updateProfile({ profile_photo: data.publicUrl });
     } catch (err: any) {
-      Alert.alert("Upload failed", err.message ?? "Could not upload photo.");
+      setAvatarError(err.message ?? "Could not upload photo. Please try again.");
     } finally {
       setAvatarUploading(false);
     }
-  };
-
-  const handleDeleteListing = (id: string, title: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Alert.alert(
-      "Delete Listing",
-      `Are you sure you want to delete "${title}"?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: () => deleteListing(id) },
-      ]
-    );
   };
 
   return (
@@ -164,10 +158,40 @@ export default function ProfileScreen() {
       {/* Header row */}
       <View style={styles.headerRow}>
         <Text style={styles.screenTitle}>My Profile</Text>
-        <Pressable onPress={handleLogout} style={styles.logoutBtn} hitSlop={8}>
-          <Ionicons name="log-out-outline" size={20} color={C.error} />
-          <Text style={styles.logoutText}>Sign Out</Text>
-        </Pressable>
+        {!confirmSignOut ? (
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setConfirmSignOut(true);
+            }}
+            style={styles.logoutBtn}
+            hitSlop={8}
+          >
+            <Ionicons name="log-out-outline" size={20} color={C.error} />
+            <Text style={styles.logoutText}>Sign Out</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.confirmRow}>
+            <Text style={styles.confirmLabel}>Sign out?</Text>
+            <Pressable
+              onPress={() => setConfirmSignOut(false)}
+              style={styles.confirmCancel}
+            >
+              <Text style={styles.confirmCancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              onPress={handleSignOut}
+              disabled={signingOut}
+              style={[styles.confirmAction, { opacity: signingOut ? 0.7 : 1 }]}
+            >
+              {signingOut ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text style={styles.confirmActionText}>Yes</Text>
+              )}
+            </Pressable>
+          </View>
+        )}
       </View>
 
       {/* Avatar + info */}
@@ -189,24 +213,32 @@ export default function ProfileScreen() {
           </View>
         </Pressable>
 
-        <View style={styles.profileInfo}>
-          <Text style={styles.profileName}>{profile?.full_name ?? user?.email ?? "User"}</Text>
-          {joinedDate ? (
-            <Text style={styles.profileJoined}>Member since {joinedDate}</Text>
-          ) : null}
-          {(profile?.average_rating ?? 0) > 0 && (
-            <View style={styles.ratingRow}>
-              <Ionicons name="star" size={14} color="#F59E0B" />
-              <Text style={styles.ratingText}>{profile!.average_rating.toFixed(1)} rating</Text>
-            </View>
-          )}
-        </View>
+        {/* Avatar error */}
+        {avatarError ? (
+          <View style={styles.avatarErrorWrap}>
+            <Text style={styles.avatarErrorText}>{avatarError}</Text>
+          </View>
+        ) : (
+          <View style={styles.profileInfo}>
+            <Text style={styles.profileName}>{profile?.full_name ?? user?.email ?? "User"}</Text>
+            {joinedDate ? (
+              <Text style={styles.profileJoined}>Member since {joinedDate}</Text>
+            ) : null}
+            {(profile?.average_rating ?? 0) > 0 && (
+              <View style={styles.ratingRow}>
+                <Ionicons name="star" size={14} color="#F59E0B" />
+                <Text style={styles.ratingText}>{profile!.average_rating.toFixed(1)} rating</Text>
+              </View>
+            )}
+          </View>
+        )}
 
         <Pressable
           onPress={() => {
             if (editing) {
               handleSave();
             } else {
+              setSaveError(null);
               setName(profile?.full_name ?? "");
               setPhone(profile?.phone_number ?? "");
               setBio(profile?.bio ?? "");
@@ -231,6 +263,14 @@ export default function ProfileScreen() {
           )}
         </Pressable>
       </View>
+
+      {/* Save error */}
+      {saveError ? (
+        <View style={styles.errorBanner}>
+          <Ionicons name="alert-circle-outline" size={15} color={C.error} />
+          <Text style={styles.errorText}>{saveError}</Text>
+        </View>
+      ) : null}
 
       {/* Stats */}
       <View style={styles.stats}>
@@ -298,9 +338,37 @@ export default function ProfileScreen() {
                     <Text style={styles.listingTitle} numberOfLines={1}>{listing.title}</Text>
                     <Text style={styles.listingPrice}>${listing.pricePerDay}/day</Text>
                   </View>
-                  <Pressable onPress={() => handleDeleteListing(listing.id, listing.title)} hitSlop={8}>
-                    <Ionicons name="trash-outline" size={18} color={C.error} />
-                  </Pressable>
+
+                  {confirmDeleteId === listing.id ? (
+                    <View style={styles.deleteConfirmRow}>
+                      <Text style={styles.deleteConfirmLabel}>Delete?</Text>
+                      <Pressable
+                        onPress={() => setConfirmDeleteId(null)}
+                        style={styles.deleteCancelBtn}
+                      >
+                        <Text style={styles.deleteCancelText}>No</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => {
+                          deleteListing(listing.id);
+                          setConfirmDeleteId(null);
+                        }}
+                        style={styles.deleteConfirmBtn}
+                      >
+                        <Text style={styles.deleteConfirmText}>Yes</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <Pressable
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        setConfirmDeleteId(listing.id);
+                      }}
+                      hitSlop={8}
+                    >
+                      <Ionicons name="trash-outline" size={18} color={C.error} />
+                    </Pressable>
+                  )}
                 </View>
               </View>
             ))}
@@ -314,13 +382,41 @@ export default function ProfileScreen() {
       </View>
 
       {/* Sign out (bottom) */}
-      <Pressable
-        onPress={handleLogout}
-        style={({ pressed }) => [styles.signOutCard, { opacity: pressed ? 0.8 : 1 }]}
-      >
-        <Ionicons name="log-out-outline" size={20} color={C.error} />
-        <Text style={styles.signOutText}>Sign Out</Text>
-      </Pressable>
+      {!confirmSignOut ? (
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setConfirmSignOut(true);
+          }}
+          style={({ pressed }) => [styles.signOutCard, { opacity: pressed ? 0.8 : 1 }]}
+        >
+          <Ionicons name="log-out-outline" size={20} color={C.error} />
+          <Text style={styles.signOutText}>Sign Out</Text>
+        </Pressable>
+      ) : (
+        <View style={styles.signOutConfirmCard}>
+          <Text style={styles.signOutConfirmTitle}>Sign out of Pinjam?</Text>
+          <View style={styles.signOutConfirmActions}>
+            <Pressable
+              onPress={() => setConfirmSignOut(false)}
+              style={styles.signOutCancelBtn}
+            >
+              <Text style={styles.signOutCancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              onPress={handleSignOut}
+              disabled={signingOut}
+              style={[styles.signOutConfirmBtn, { opacity: signingOut ? 0.7 : 1 }]}
+            >
+              {signingOut ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text style={styles.signOutConfirmText}>Sign Out</Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -383,6 +479,41 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     color: C.error,
   },
+  confirmRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  confirmLabel: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: C.textSecondary,
+  },
+  confirmCancel: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: C.cardBorder,
+  },
+  confirmCancelText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: C.textSecondary,
+  },
+  confirmAction: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: C.error,
+    minWidth: 32,
+    alignItems: "center",
+  },
+  confirmActionText: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: "#fff",
+  },
   profileHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -416,6 +547,18 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: C.background,
   },
+  avatarErrorWrap: {
+    flex: 1,
+    backgroundColor: "#FEF2F2",
+    borderRadius: 10,
+    padding: 10,
+  },
+  avatarErrorText: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: C.error,
+    lineHeight: 16,
+  },
   profileInfo: { flex: 1, gap: 3 },
   profileName: {
     fontSize: 18,
@@ -447,6 +590,25 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   editButtonActive: { backgroundColor: C.tint },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FEF2F2",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    marginTop: -8,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.error,
+    lineHeight: 18,
+  },
   stats: { flexDirection: "row", gap: 12 },
   statCard: {
     flex: 1,
@@ -543,6 +705,39 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: C.textSecondary,
   },
+  deleteConfirmRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  deleteConfirmLabel: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    color: C.textSecondary,
+  },
+  deleteCancelBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: C.cardBorder,
+  },
+  deleteCancelText: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    color: C.textSecondary,
+  },
+  deleteConfirmBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: C.error,
+  },
+  deleteConfirmText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: "#fff",
+  },
   signOutCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -558,5 +753,50 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
     color: C.error,
+  },
+  signOutConfirmCard: {
+    backgroundColor: "#FEF2F2",
+    borderRadius: 14,
+    paddingVertical: 20,
+    paddingHorizontal: 20,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    gap: 16,
+    alignItems: "center",
+  },
+  signOutConfirmTitle: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: C.text,
+  },
+  signOutConfirmActions: {
+    flexDirection: "row",
+    gap: 12,
+    width: "100%",
+  },
+  signOutCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: C.cardBorder,
+    alignItems: "center",
+  },
+  signOutCancelText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: C.textSecondary,
+  },
+  signOutConfirmBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: C.error,
+    alignItems: "center",
+  },
+  signOutConfirmText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: "#fff",
   },
 });

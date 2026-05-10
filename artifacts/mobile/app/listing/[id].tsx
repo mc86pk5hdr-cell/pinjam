@@ -50,12 +50,14 @@ const CATEGORY_LABELS: Record<string, string> = {
   other: "Other",
 };
 
+const ADMIN_EMAIL = "hambaallah@me.com";
+
 export default function ListingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { getListingById, isSaved, toggleSaved, addRental, currentUser } =
     useRentals();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const listing = getListingById(id);
   const [selectedDays, setSelectedDays] = useState(3);
   const [renting, setRenting] = useState(false);
@@ -73,10 +75,9 @@ export default function ListingDetailScreen() {
     );
   }
 
-  const { profile } = useAuth();
   const saved = isSaved(listing.id);
   const isOwner = listing.ownerId === (user?.id ?? "");
-  const isAdmin = profile?.is_admin === true;
+  const isAdmin = profile?.is_admin === true || user?.email === ADMIN_EMAIL;
   const canEdit = isOwner || isAdmin;
   const iconName = CATEGORY_ICONS[listing.category] ?? "cube";
   const categoryColor = CATEGORY_COLORS[listing.category];
