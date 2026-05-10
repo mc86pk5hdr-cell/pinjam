@@ -80,4 +80,17 @@ router.get("/listings/:id/images", async (req, res): Promise<void> => {
   res.json({ images });
 });
 
+// DELETE /api/listings/:id/images — remove all image records for a listing
+router.delete("/listings/:id/images", async (req, res): Promise<void> => {
+  const listingId =
+    Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+  await db
+    .delete(listingImagesTable)
+    .where(eq(listingImagesTable.listingId, listingId));
+
+  req.log.info({ listingId }, "Listing images deleted");
+  res.status(204).end();
+});
+
 export default router;

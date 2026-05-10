@@ -283,7 +283,7 @@ interface RentalsContextType {
     listing: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">
   ) => string;
   updateListing: (id: string, updates: Partial<Pick<Listing, "title" | "description" | "category" | "pricePerDay" | "location" | "status">>) => void;
-  deleteListing: (id: string) => void;
+  deleteListing: (id: string) => Promise<void>;
   addRental: (rental: Omit<Rental, "id" | "createdAt">) => void;
   toggleSaved: (id: string) => void;
   isSaved: (id: string) => boolean;
@@ -377,7 +377,13 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const deleteListing = useCallback((id: string) => {
+  const deleteListing = useCallback(async (id: string) => {
+    const base = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+    try {
+      await fetch(`${base}/api/listings/${id}/images`, { method: "DELETE" });
+    } catch {
+      // best-effort — remove from local state regardless
+    }
     setListings((prev) => prev.filter((l) => l.id !== id));
   }, []);
 

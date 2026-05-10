@@ -55,7 +55,7 @@ const ADMIN_EMAIL = "hambaallah@me.com";
 export default function ListingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { getListingById, isSaved, toggleSaved, addRental, currentUser } =
+  const { getListingById, isSaved, toggleSaved, addRental, currentUser, deleteListing } =
     useRentals();
   const { user, profile } = useAuth();
   const listing = getListingById(id);
@@ -65,6 +65,9 @@ export default function ListingDetailScreen() {
   const [messaging, setMessaging] = useState(false);
   const [rentError, setRentError] = useState<string | null>(null);
   const [messageError, setMessageError] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const screenWidth = Dimensions.get("window").width;
 
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
@@ -88,6 +91,19 @@ export default function ListingDetailScreen() {
   const sortedImages = [...(listing.images ?? [])].sort((a, b) =>
     a.isCover === b.isCover ? a.sortOrder - b.sortOrder : a.isCover ? -1 : 1
   );
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteListing(listing.id);
+      router.back();
+    } catch {
+      setDeleteError("Could not delete. Please try again.");
+      setDeleting(false);
+      setDeleteConfirm(false);
+    }
+  };
 
   const handleSave = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -374,31 +390,78 @@ export default function ListingDetailScreen() {
       )}
 
       {canEdit && (
-        <View style={[styles.footer, { paddingBottom: bottomPad + 16 }]}>
-          <View>
-            {isAdmin && !isOwner ? (
-              <View style={styles.adminTagRow}>
-                <Ionicons name="shield-checkmark" size={13} color={C.tint} />
-                <Text style={styles.adminTagText}>Admin editing</Text>
+        <View>
+          {deleteError && (
+            <View style={styles.footerError}>
+              <Ionicons name="alert-circle-outline" size={15} color={C.error} />
+              <Text style={styles.footerErrorText}>{deleteError}</Text>
+            </View>
+          )}
+          <View style={[styles.footer, { paddingBottom: bottomPad + 16 }]}>
+            <View>
+              {isAdmin && !isOwner ? (
+                <View style={styles.adminTagRow}>
+                  <Ionicons name="shield-checkmark" size={13} color={C.tint} />
+                  <Text style={styles.adminTagText}>Admin editing</Text>
+                </View>
+              ) : (
+                <Text style={styles.ownerFooterText}>This is your listing</Text>
+              )}
+              <View style={styles.priceDisplay}>
+                <Text style={styles.footerPrice}>${listing.pricePerDay}</Text>
+                <Text style={styles.footerLabel}>/day</Text>
               </View>
-            ) : (
-              <Text style={styles.ownerFooterText}>This is your listing</Text>
-            )}
-            <View style={styles.priceDisplay}>
-              <Text style={styles.footerPrice}>${listing.pricePerDay}</Text>
-              <Text style={styles.footerLabel}>/day</Text>
+            </View>
+            <View style={styles.footerActions}>
+              {deleteConfirm ? (
+                <View style={styles.deleteConfirmRow}>
+                  <Text style={styles.deleteConfirmLabel}>Delete?</Text>
+                  <Pressable
+                    onPress={() => setDeleteConfirm(false)}
+                    style={styles.deleteCancelBtn}
+                    disabled={deleting}
+                  >
+                    <Text style={styles.deleteCancelText}>No</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleDelete}
+                    style={[styles.deleteYesBtn, { opacity: deleting ? 0.6 : 1 }]}
+                    disabled={deleting}
+                  >
+                    <Text style={styles.deleteYesText}>
+                      {deleting ? "Deleting…" : "Yes"}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <>
+                  <Pressable
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                      setDeleteConfirm(true);
+                    }}
+                    style={({ pressed }) => [
+                      styles.deleteButton,
+                      { opacity: pressed ? 0.8 : 1 },
+                    ]}
+                  >
+                    <Ionicons name="trash-outline" size={18} color={C.error} />
+                    <Text style={styles.deleteButtonText}>Delete</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => router.push(`/edit-listing/${listing.id}`)}
+                    style={({ pressed }) => [
+                      styles.editButton,
+                      { opacity: pressed ? 0.8 : 1 },
+                    ]}
+                  >
+                    <Ionicons name="create-outline" size={18} color="#fff" />
+                    <Text style={styles.editButtonText}>Edit</Text>
+                  </Pressable>
+                </>
+              )}
             </View>
           </View>
-          <Pressable
-            onPress={() => router.push(`/edit-listing/${listing.id}`)}
-            style={({ pressed }) => [
-              styles.editButton,
-              { opacity: pressed ? 0.8 : 1 },
-            ]}
-          >
-            <Ionicons name="create-outline" size={18} color="#fff" />
-            <Text style={styles.editButtonText}>Edit</Text>
-          </Pressable>
         </View>
       )}
     </View>
@@ -709,6 +772,57 @@ const styles = StyleSheet.create({
   },
   editButtonText: {
     fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: "#fff",
+  },
+  deleteButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: C.error + "15",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: C.error + "40",
+  },
+  deleteButtonText: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: C.error,
+  },
+  deleteConfirmRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  deleteConfirmLabel: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: C.text,
+    marginRight: 4,
+  },
+  deleteCancelBtn: {
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: C.inputBackground,
+    borderWidth: 1,
+    borderColor: C.separator,
+  },
+  deleteCancelText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: C.textSecondary,
+  },
+  deleteYesBtn: {
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: C.error,
+  },
+  deleteYesText: {
+    fontSize: 14,
     fontFamily: "Inter_600SemiBold",
     color: "#fff",
   },
