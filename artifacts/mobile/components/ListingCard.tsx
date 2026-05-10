@@ -10,8 +10,8 @@ import {
   View,
 } from "react-native";
 
-import { CATEGORY_COLORS, Listing } from "@/context/RentalsContext";
-import { useRentals } from "@/context/RentalsContext";
+import { getCategoryIcon } from "@/constants/categories";
+import { Listing, useRentals } from "@/context/RentalsContext";
 import Colors from "@/constants/colors";
 import { getImageUrl } from "@/lib/storage";
 
@@ -22,21 +22,10 @@ interface ListingCardProps {
   compact?: boolean;
 }
 
-const CATEGORY_ICONS: Record<string, string> = {
-  electronics: "camera",
-  tools: "hammer",
-  outdoors: "leaf",
-  vehicles: "car",
-  clothing: "shirt",
-  furniture: "bed",
-  sports: "bicycle",
-  other: "cube",
-};
-
 export function ListingCard({ listing, compact = false }: ListingCardProps) {
   const { isSaved, toggleSaved } = useRentals();
   const saved = isSaved(listing.id);
-  const iconName = CATEGORY_ICONS[listing.category] ?? "cube";
+  const iconName = getCategoryIcon(listing.category);
 
   const coverImage = listing.images?.find((img) => img.isCover) ?? listing.images?.[0];
   const coverUri = coverImage ? getImageUrl(coverImage.objectPath) : null;

@@ -19,30 +19,20 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CategoryChip } from "@/components/CategoryChip";
 import { ListingCard } from "@/components/ListingCard";
 import Colors from "@/constants/colors";
-import { Category, useRentals } from "@/context/RentalsContext";
+import { EXPLORE_CATEGORIES, getCategoryDef } from "@/constants/categories";
+import { useRentals } from "@/context/RentalsContext";
 
 const C = Colors.light;
 
-const CATEGORIES: { key: Category; label: string }[] = [
-  { key: "electronics", label: "Electronics" },
-  { key: "tools", label: "Tools" },
-  { key: "outdoors", label: "Outdoors" },
-  { key: "vehicles", label: "Vehicles" },
-  { key: "sports", label: "Sports" },
-  { key: "furniture", label: "Furniture" },
-  { key: "clothing", label: "Clothing" },
-  { key: "other", label: "Other" },
-];
-
 let savedExploreScrollOffset = 0;
 let savedExploreSearch = "";
-let savedExploreCategory: Category | null = null;
+let savedExploreCategory: string | null = null;
 
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const { listings } = useRentals();
   const [search, setSearch] = useState(savedExploreSearch);
-  const [selectedCategory, setSelectedCategory] = useState<Category | null>(
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(
     savedExploreCategory
   );
 
@@ -51,7 +41,7 @@ export default function ExploreScreen() {
     setSearch(text);
   }, []);
 
-  const handleSetCategory = useCallback((cat: Category | null) => {
+  const handleSetCategory = useCallback((cat: string | null) => {
     savedExploreCategory = cat;
     setSelectedCategory(cat);
   }, []);
@@ -88,13 +78,14 @@ export default function ExploreScreen() {
         l.title.toLowerCase().includes(search.toLowerCase()) ||
         l.location.toLowerCase().includes(search.toLowerCase());
       const matchCategory =
-        !selectedCategory || l.category === selectedCategory;
+        !selectedCategory ||
+        l.category === selectedCategory ||
+        getCategoryDef(l.category).parent === selectedCategory;
       return matchSearch && matchCategory;
     });
   }, [listings, search, selectedCategory]);
 
-  const topPad =
-    Platform.OS === "web" ? 67 : insets.top;
+  const topPad = Platform.OS === "web" ? 67 : insets.top;
 
   return (
     <View style={[styles.container, { paddingTop: topPad }]}>
@@ -140,15 +131,15 @@ export default function ExploreScreen() {
         contentContainerStyle={styles.categories}
         style={styles.categoriesScroll}
       >
-        {CATEGORIES.map((cat) => (
+        {EXPLORE_CATEGORIES.map((cat) => (
           <CategoryChip
-            key={cat.key}
-            category={cat.key}
+            key={cat.slug}
+            category={cat.slug}
             label={cat.label}
-            selected={selectedCategory === cat.key}
+            selected={selectedCategory === cat.slug}
             onPress={() =>
               handleSetCategory(
-                selectedCategory === cat.key ? null : cat.key
+                selectedCategory === cat.slug ? null : cat.slug
               )
             }
           />

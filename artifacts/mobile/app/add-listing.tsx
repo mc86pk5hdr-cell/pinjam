@@ -14,26 +14,13 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ImagePickerGrid, type ImageItem } from "@/components/ImagePickerGrid";
+import { CategoryPicker } from "@/components/CategoryPicker";
 import Colors from "@/constants/colors";
-import {
-  Category,
-  CATEGORY_COLORS,
-  useRentals,
-} from "@/context/RentalsContext";
+import { getCategoryColor } from "@/constants/categories";
+import { useRentals } from "@/context/RentalsContext";
 import { saveListingImages } from "@/lib/storage";
 
 const C = Colors.light;
-
-const CATEGORIES: { key: Category; label: string; icon: string }[] = [
-  { key: "electronics", label: "Electronics", icon: "camera" },
-  { key: "tools", label: "Tools", icon: "hammer" },
-  { key: "outdoors", label: "Outdoors", icon: "leaf" },
-  { key: "vehicles", label: "Vehicles", icon: "car" },
-  { key: "sports", label: "Sports", icon: "bicycle" },
-  { key: "furniture", label: "Furniture", icon: "bed" },
-  { key: "clothing", label: "Clothing", icon: "shirt" },
-  { key: "other", label: "Other", icon: "cube" },
-];
 
 export default function AddListingScreen() {
   const insets = useSafeAreaInsets();
@@ -41,12 +28,13 @@ export default function AddListingScreen() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState<Category>("electronics");
+  const [category, setCategory] = useState<string | null>(null);
   const [price, setPrice] = useState("");
   const [location, setLocation] = useState("");
   const [images, setImages] = useState<ImageItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [showImageError, setShowImageError] = useState(false);
+  const [categoryError, setCategoryError] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const isUploading = images.some((img) => img.uploading);
@@ -60,7 +48,7 @@ export default function AddListingScreen() {
     parseFloat(price) > 0 &&
     location.trim().length > 0;
 
-  const isValid = fieldsValid && readyImages.length >= 1 && !isUploading;
+  const isValid = fieldsValid && !!category && readyImages.length >= 1 && !isUploading;
 
   const handleImagesChange = (next: ImageItem[]) => {
     setImages(next);
@@ -69,7 +57,13 @@ export default function AddListingScreen() {
 
   const handleSubmit = async () => {
     setFormError(null);
+    setCategoryError(false);
 
+    if (!category) {
+      setCategoryError(true);
+      setFormError("Please select a category for your item.");
+      return;
+    }
     if (!fieldsValid) {
       setFormError("Please fill in all fields before listing your item.");
       return;
@@ -101,10 +95,10 @@ export default function AddListingScreen() {
       const listingId = addListing({
         title: title.trim(),
         description: description.trim(),
-        category,
+        category: category!,
         pricePerDay: parseFloat(price),
         location: location.trim(),
-        imageColor: CATEGORY_COLORS[category],
+        imageColor: getCategoryColor(category!),
         images: listingImages,
         status: "available",
       });
@@ -171,41 +165,21 @@ export default function AddListingScreen() {
 
       {/* Category */}
       <View style={styles.section}>
-        <Text style={styles.label}>Category</Text>
-        <View style={styles.categoryGrid}>
-          {CATEGORIES.map((cat) => {
-            const selected = category === cat.key;
-            const color = CATEGORY_COLORS[cat.key];
-            return (
-              <Pressable
-                key={cat.key}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setCategory(cat.key);
-                }}
-                style={({ pressed }) => [
-                  styles.catCard,
-                  selected && { backgroundColor: color + "15", borderColor: color },
-                  { opacity: pressed ? 0.85 : 1 },
-                ]}
-              >
-                <Ionicons
-                  name={cat.icon as any}
-                  size={20}
-                  color={selected ? color : C.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.catLabel,
-                    selected && { color, fontFamily: "Inter_600SemiBold" },
-                  ]}
-                >
-                  {cat.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Text style={styles.label}>
+          Category <Text style={styles.required}>*</Text>
+        </Text>
+        <CategoryPicker
+          value={category}
+          onChange={(slug) => {
+            setCategory(slug);
+            setCategoryError(false);
+            setFormError(null);
+          }}
+          error={categoryError}
+        />
+        {categoryError && (
+          <Text style={styles.fieldError}>Category is required.</Text>
+        )}
       </View>
 
       {/* Price */}
@@ -291,6 +265,9 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: C.text,
   },
+  required: {
+    color: C.error,
+  },
   fieldError: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
@@ -310,27 +287,6 @@ const styles = StyleSheet.create({
   textArea: {
     height: 100,
     paddingTop: 13,
-  },
-  categoryGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  catCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: C.cardBorder,
-    backgroundColor: C.card,
-  },
-  catLabel: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-    color: C.textSecondary,
   },
   errorBanner: {
     flexDirection: "row",

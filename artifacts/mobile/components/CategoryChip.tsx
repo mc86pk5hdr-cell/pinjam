@@ -3,28 +3,17 @@ import * as Haptics from "expo-haptics";
 import React from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 
-import { Category, CATEGORY_COLORS } from "@/context/RentalsContext";
+import { getCategoryColor, getCategoryIcon } from "@/constants/categories";
 import Colors from "@/constants/colors";
 
 const C = Colors.light;
 
 interface CategoryChipProps {
-  category: Category;
+  category: string;
   label: string;
   selected: boolean;
   onPress: () => void;
 }
-
-const CATEGORY_ICONS: Record<Category, string> = {
-  electronics: "camera",
-  tools: "hammer",
-  outdoors: "leaf",
-  vehicles: "car",
-  clothing: "shirt",
-  furniture: "bed",
-  sports: "bicycle",
-  other: "cube",
-};
 
 export function CategoryChip({
   category,
@@ -32,8 +21,8 @@ export function CategoryChip({
   selected,
   onPress,
 }: CategoryChipProps) {
-  const color = CATEGORY_COLORS[category];
-  const iconName = CATEGORY_ICONS[category];
+  const color = getCategoryColor(category);
+  const iconName = getCategoryIcon(category);
 
   const handlePress = () => {
     Haptics.selectionAsync();

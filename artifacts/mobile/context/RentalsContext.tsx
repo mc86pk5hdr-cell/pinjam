@@ -7,16 +7,12 @@ import React, {
   useState,
 } from "react";
 import { useAuth } from "@/context/AuthContext";
+import {
+  getCategoryColor,
+  normalizeCategorySlug,
+} from "@/constants/categories";
 
-export type Category =
-  | "electronics"
-  | "tools"
-  | "outdoors"
-  | "vehicles"
-  | "clothing"
-  | "furniture"
-  | "sports"
-  | "other";
+export type Category = string;
 
 export type ListingStatus = "available" | "rented" | "pending";
 
@@ -32,6 +28,7 @@ export interface Listing {
   title: string;
   description: string;
   category: Category;
+  subcategory?: string;
   pricePerDay: number;
   location: string;
   imageColor: string;
@@ -46,7 +43,7 @@ export interface Listing {
 
 export interface Rental {
   id: string;
-  bookingId?: string; // DB booking ID — present for bookings made via payment flow
+  bookingId?: string;
   listingId: string;
   listingTitle: string;
   listingColor: string;
@@ -71,7 +68,7 @@ export interface User {
   rating: number;
 }
 
-export const CURRENT_USER_ID = "user_me"; // fallback; real ID comes from AuthContext
+export const CURRENT_USER_ID = "user_me";
 
 const MOCK_USER: User = {
   id: CURRENT_USER_ID,
@@ -84,16 +81,66 @@ const MOCK_USER: User = {
   rating: 4.9,
 };
 
-const CATEGORY_COLORS: Record<Category, string> = {
-  electronics: "#6366F1",
-  tools: "#F59E0B",
-  outdoors: "#10B981",
-  vehicles: "#3B82F6",
-  clothing: "#EC4899",
-  furniture: "#8B5CF6",
-  sports: "#EF4444",
-  other: "#64748B",
+export const CATEGORY_COLORS: Record<string, string> = {
+  "audio-equipment": "#6366F1",
+  "baby-kids": "#F97316",
+  "bags-accessories": "#EC4899",
+  "bicycles": "#EF4444",
+  "books-education": "#84CC16",
+  "business-equipment": "#64748B",
+  "cameras-drones": "#6366F1",
+  "car-accessories": "#3B82F6",
+  "clothing": "#EC4899",
+  "collectibles": "#A855F7",
+  "computers-laptops": "#6366F1",
+  "construction-equipment": "#92400E",
+  "electronics": "#6366F1",
+  "event-wedding": "#F43F5E",
+  "fashion": "#EC4899",
+  "furniture": "#8B5CF6",
+  "gaming": "#6366F1",
+  "gardening": "#16A34A",
+  "health-beauty": "#14B8A6",
+  "home-appliances": "#8B5CF6",
+  "home-living": "#8B5CF6",
+  "industrial-equipment": "#78716C",
+  "kitchen-equipment": "#8B5CF6",
+  "luxury-items": "#D97706",
+  "medical-equipment": "#14B8A6",
+  "motorcycle-accessories": "#3B82F6",
+  "musical-instruments": "#A855F7",
+  "office-equipment": "#64748B",
+  "others": "#94A3B8",
+  "outdoor-camping": "#10B981",
+  "party-supplies": "#F97316",
+  "pet-supplies": "#F59E0B",
+  "phones-tablets": "#6366F1",
+  "photography-equipment": "#0EA5E9",
+  "services": "#64748B",
+  "shoes": "#EC4899",
+  "sports-fitness": "#EF4444",
+  "storage-moving": "#64748B",
+  "tools-equipment": "#F59E0B",
+  "toys-games": "#F97316",
+  "travel-luggage": "#0EA5E9",
+  "vehicles": "#3B82F6",
+  // legacy
+  "electronics_old": "#6366F1",
+  "tools": "#F59E0B",
+  "outdoors": "#10B981",
+  "vehicles_old": "#3B82F6",
+  "clothing_old": "#EC4899",
+  "furniture_old": "#8B5CF6",
+  "sports": "#EF4444",
+  "other": "#94A3B8",
 };
+
+function migrateListings(raw: Listing[]): Listing[] {
+  return raw.map((l) => ({
+    ...l,
+    category: normalizeCategorySlug(l.category),
+  }));
+}
 
 const SEED_LISTINGS: Listing[] = [
   {
@@ -101,7 +148,7 @@ const SEED_LISTINGS: Listing[] = [
     title: "Sony A7III Camera Kit",
     description:
       "Professional mirrorless camera with 28-70mm lens, 2 batteries, and charger. Perfect for events, travel, and portrait photography.",
-    category: "electronics",
+    category: "cameras-drones",
     pricePerDay: 85,
     location: "San Francisco, CA",
     imageColor: "#6366F1",
@@ -117,7 +164,7 @@ const SEED_LISTINGS: Listing[] = [
     title: "DeWalt Power Tool Set",
     description:
       "Complete 20V MAX cordless combo kit: drill, circular saw, reciprocating saw, jig saw, and oscillating tool. All batteries included.",
-    category: "tools",
+    category: "tools-equipment",
     pricePerDay: 45,
     location: "Oakland, CA",
     imageColor: "#F59E0B",
@@ -133,7 +180,7 @@ const SEED_LISTINGS: Listing[] = [
     title: "4-Person Camping Tent",
     description:
       "REI Passage 4 tent, perfect for car camping or backpacking. Includes rainfly and footprint. Easy 20-min setup.",
-    category: "outdoors",
+    category: "outdoor-camping",
     pricePerDay: 30,
     location: "Berkeley, CA",
     imageColor: "#10B981",
@@ -165,7 +212,7 @@ const SEED_LISTINGS: Listing[] = [
     title: "Mountain Bike (Trek Marlin 7)",
     description:
       "2023 Trek Marlin 7 hardtail mountain bike, size M/L. 29\" wheels, hydraulic disc brakes. Helmet included.",
-    category: "sports",
+    category: "bicycles",
     pricePerDay: 35,
     location: "Marin, CA",
     imageColor: "#EF4444",
@@ -181,7 +228,7 @@ const SEED_LISTINGS: Listing[] = [
     title: "DJI Mini 3 Pro Drone",
     description:
       "4K/60fps drone with obstacle avoidance, 34-min flight time. Includes 2 batteries, ND filter set, and carry case.",
-    category: "electronics",
+    category: "cameras-drones",
     pricePerDay: 60,
     location: "Palo Alto, CA",
     imageColor: "#8B5CF6",
@@ -197,7 +244,7 @@ const SEED_LISTINGS: Listing[] = [
     title: "Stand Up Paddleboard",
     description:
       "10'6\" all-around inflatable SUP. Includes pump, paddle, leash, and carry bag. Great for beginners and experts alike.",
-    category: "outdoors",
+    category: "outdoor-camping",
     pricePerDay: 50,
     location: "Santa Cruz, CA",
     imageColor: "#0EA5E9",
@@ -213,7 +260,7 @@ const SEED_LISTINGS: Listing[] = [
     title: "Nikon 70-200mm f/2.8 Lens",
     description:
       "Professional telephoto zoom lens. Ideal for sports, wildlife, and portraits. Works with Nikon F-mount cameras.",
-    category: "electronics",
+    category: "photography-equipment",
     pricePerDay: 55,
     location: "San Francisco, CA",
     imageColor: "#6366F1",
@@ -229,7 +276,7 @@ const SEED_LISTINGS: Listing[] = [
     title: "Pressure Washer (3000 PSI)",
     description:
       "Electric pressure washer. Perfect for decks, driveways, fences, and cars. Includes multiple spray nozzles.",
-    category: "tools",
+    category: "tools-equipment",
     pricePerDay: 40,
     location: "Oakland, CA",
     imageColor: "#F59E0B",
@@ -314,7 +361,7 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
             AsyncStorage.getItem("rentit_saved"),
             AsyncStorage.getItem("rentit_user"),
           ]);
-        if (storedListings) setListings(JSON.parse(storedListings));
+        if (storedListings) setListings(migrateListings(JSON.parse(storedListings)));
         if (storedRentals) setMyRentals(JSON.parse(storedRentals));
         if (storedSaved) setSavedIds(JSON.parse(storedSaved));
         if (storedUser) setCurrentUser(JSON.parse(storedUser));
@@ -355,7 +402,7 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
       const ownerName = profile?.full_name ?? currentUser.name;
       const newListing: Listing = {
         ...data,
-        id: Date.now().toString() + Math.random().toString(36).substr(2, 6),
+        id: Date.now().toString(36) + Math.random().toString(36).substr(2, 6),
         ownerId: currentUserId,
         ownerName,
         createdAt: Date.now(),
@@ -382,7 +429,7 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
     try {
       await fetch(`${base}/api/listings/${id}/images`, { method: "DELETE" });
     } catch {
-      // best-effort — remove from local state regardless
+      // best-effort
     }
     setListings((prev) => prev.filter((l) => l.id !== id));
   }, []);
@@ -449,11 +496,7 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useRentals() {
-  const context = useContext(RentalsContext);
-  if (!context) {
-    throw new Error("useRentals must be used within RentalsProvider");
-  }
-  return context;
+  const ctx = useContext(RentalsContext);
+  if (!ctx) throw new Error("useRentals must be used inside RentalsProvider");
+  return ctx;
 }
-
-export { CATEGORY_COLORS };

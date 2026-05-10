@@ -13,31 +13,19 @@ import {
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { CategoryPicker } from "@/components/CategoryPicker";
 import Colors from "@/constants/colors";
 import {
-  Category,
-  CATEGORY_COLORS,
   ListingStatus,
   useRentals,
 } from "@/context/RentalsContext";
 
 const C = Colors.light;
 
-const CATEGORIES: { key: Category; label: string; icon: string }[] = [
-  { key: "electronics", label: "Electronics", icon: "camera" },
-  { key: "tools", label: "Tools", icon: "hammer" },
-  { key: "outdoors", label: "Outdoors", icon: "leaf" },
-  { key: "vehicles", label: "Vehicles", icon: "car" },
-  { key: "sports", label: "Sports", icon: "bicycle" },
-  { key: "furniture", label: "Furniture", icon: "bed" },
-  { key: "clothing", label: "Clothing", icon: "shirt" },
-  { key: "other", label: "Other", icon: "cube" },
-];
-
 const STATUSES: { key: ListingStatus; label: string; icon: string; color: string }[] = [
   { key: "available", label: "Available", icon: "checkmark-circle-outline", color: C.success },
-  { key: "rented", label: "Rented", icon: "time-outline", color: "#D97706" },
-  { key: "pending", label: "Pending", icon: "hourglass-outline", color: C.textSecondary },
+  { key: "rented",    label: "Rented",    icon: "time-outline",             color: "#D97706" },
+  { key: "pending",   label: "Pending",   icon: "hourglass-outline",        color: C.textSecondary },
 ];
 
 export default function EditListingScreen() {
@@ -49,7 +37,7 @@ export default function EditListingScreen() {
 
   const [title, setTitle] = useState(listing?.title ?? "");
   const [description, setDescription] = useState(listing?.description ?? "");
-  const [category, setCategory] = useState<Category>(listing?.category ?? "other");
+  const [category, setCategory] = useState<string>(listing?.category ?? "others");
   const [price, setPrice] = useState(listing?.pricePerDay?.toString() ?? "");
   const [location, setLocation] = useState(listing?.location ?? "");
   const [status, setStatus] = useState<ListingStatus>(listing?.status ?? "available");
@@ -70,7 +58,8 @@ export default function EditListingScreen() {
     description.trim().length > 0 &&
     price.length > 0 &&
     parseFloat(price) > 0 &&
-    location.trim().length > 0;
+    location.trim().length > 0 &&
+    !!category;
 
   const handleSubmit = async () => {
     setError(null);
@@ -127,7 +116,10 @@ export default function EditListingScreen() {
       <View style={styles.ownerInfo}>
         <Ionicons name="person-outline" size={14} color={C.textTertiary} />
         <Text style={styles.ownerInfoText}>
-          Listed by <Text style={{ color: C.text, fontFamily: "Inter_600SemiBold" }}>{listing.ownerName}</Text>
+          Listed by{" "}
+          <Text style={{ color: C.text, fontFamily: "Inter_600SemiBold" }}>
+            {listing.ownerName}
+          </Text>
         </Text>
       </View>
 
@@ -171,40 +163,10 @@ export default function EditListingScreen() {
       {/* Category */}
       <View style={styles.section}>
         <Text style={styles.label}>Category</Text>
-        <View style={styles.categoryGrid}>
-          {CATEGORIES.map((cat) => {
-            const selected = category === cat.key;
-            const color = CATEGORY_COLORS[cat.key];
-            return (
-              <Pressable
-                key={cat.key}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setCategory(cat.key);
-                }}
-                style={({ pressed }) => [
-                  styles.catCard,
-                  selected && { backgroundColor: color + "15", borderColor: color },
-                  { opacity: pressed ? 0.85 : 1 },
-                ]}
-              >
-                <Ionicons
-                  name={cat.icon as any}
-                  size={20}
-                  color={selected ? color : C.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.catLabel,
-                    selected && { color, fontFamily: "Inter_600SemiBold" },
-                  ]}
-                >
-                  {cat.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <CategoryPicker
+          value={category}
+          onChange={(slug) => { setCategory(slug); setError(null); }}
+        />
       </View>
 
       {/* Status */}
@@ -412,27 +374,6 @@ const styles = StyleSheet.create({
   textArea: {
     height: 100,
     paddingTop: 13,
-  },
-  categoryGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  catCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: C.cardBorder,
-    backgroundColor: C.card,
-  },
-  catLabel: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-    color: C.textSecondary,
   },
   statusRow: {
     flexDirection: "row",

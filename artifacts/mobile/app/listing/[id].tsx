@@ -17,38 +17,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ReviewsSection } from "@/components/ReviewsSection";
 import Colors from "@/constants/colors";
-import {
-  CATEGORY_COLORS,
-  useRentals,
-} from "@/context/RentalsContext";
+import { getCategoryIcon, getCategoryLabel } from "@/constants/categories";
+import { useRentals } from "@/context/RentalsContext";
 import { useAuth } from "@/context/AuthContext";
 import { getImageUrl } from "@/lib/storage";
 import { createBooking, initiatePayment } from "@workspace/api-client-react";
 import { getOrCreateConversation } from "@/lib/messaging";
 
 const C = Colors.light;
-
-const CATEGORY_ICONS: Record<string, string> = {
-  electronics: "camera",
-  tools: "hammer",
-  outdoors: "leaf",
-  vehicles: "car",
-  clothing: "shirt",
-  furniture: "bed",
-  sports: "bicycle",
-  other: "cube",
-};
-
-const CATEGORY_LABELS: Record<string, string> = {
-  electronics: "Electronics",
-  tools: "Tools",
-  outdoors: "Outdoors",
-  vehicles: "Vehicles",
-  clothing: "Clothing",
-  furniture: "Furniture",
-  sports: "Sports",
-  other: "Other",
-};
 
 const ADMIN_EMAIL = "hambaallah@me.com";
 
@@ -85,8 +61,8 @@ export default function ListingDetailScreen() {
   const isOwner = listing.ownerId === (user?.id ?? "");
   const isAdmin = profile?.is_admin === true || user?.email === ADMIN_EMAIL;
   const canEdit = isOwner || isAdmin;
-  const iconName = CATEGORY_ICONS[listing.category] ?? "cube";
-  const categoryColor = CATEGORY_COLORS[listing.category];
+  const iconName = getCategoryIcon(listing.category);
+  const categoryColor = listing.imageColor;
   const total = listing.pricePerDay * selectedDays;
   const sortedImages = [...(listing.images ?? [])].sort((a, b) =>
     a.isCover === b.isCover ? a.sortOrder - b.sortOrder : a.isCover ? -1 : 1
@@ -248,7 +224,7 @@ export default function ListingDetailScreen() {
             style={[styles.categoryBadge, { backgroundColor: categoryColor + "18" }]}
           >
             <Text style={[styles.categoryText, { color: categoryColor }]}>
-              {CATEGORY_LABELS[listing.category]}
+              {getCategoryLabel(listing.category)}
             </Text>
           </View>
           {listing.status === "rented" && (
