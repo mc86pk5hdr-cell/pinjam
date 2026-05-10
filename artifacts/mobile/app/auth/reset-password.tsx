@@ -4,7 +4,6 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -50,41 +49,58 @@ export default function ResetPasswordScreen() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
 
   const strength = getPasswordStrength(password);
   const isStrongEnough = strength === "fair" || strength === "strong";
 
   const handleReset = async () => {
+    setError(null);
     if (!password || !confirmPassword) {
-      Alert.alert("Missing fields", "Please fill in both password fields.");
+      setError("Please fill in both password fields.");
       return;
     }
     if (!isStrongEnough) {
-      Alert.alert("Weak password", "Please choose a stronger password.");
+      setError("Please choose a stronger password.");
       return;
     }
     if (password !== confirmPassword) {
-      Alert.alert("Password mismatch", "Passwords do not match.");
+      setError("Passwords do not match.");
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
-      Alert.alert(
-        "Password updated",
-        "Your password has been changed. You are now signed in.",
-        [{ text: "Continue", onPress: () => router.replace("/(tabs)") }]
-      );
+      const { error: supaErr } = await supabase.auth.updateUser({ password });
+      if (supaErr) throw supaErr;
+      setSuccess(true);
     } catch (err: any) {
-      Alert.alert("Error", err.message ?? "Something went wrong.");
+      setError(err.message ?? "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   const isSubmitDisabled = loading || !isStrongEnough;
+
+  if (success) {
+    return (
+      <View style={[styles.flex, styles.successContainer, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 32 }]}>
+        <View style={styles.iconWrap}>
+          <Ionicons name="checkmark-circle" size={48} color={C.success} />
+        </View>
+        <Text style={styles.title}>Password updated!</Text>
+        <Text style={styles.subtitle}>Your password has been changed. You are now signed in.</Text>
+        <Pressable
+          onPress={() => router.replace("/(tabs)")}
+          style={styles.btn}
+        >
+          <Text style={styles.btnText}>Continue</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
@@ -107,6 +123,14 @@ export default function ResetPasswordScreen() {
         </Text>
 
         <View style={styles.form}>
+          {/* Inline error */}
+          {error ? (
+            <View style={styles.errorBanner}>
+              <Ionicons name="alert-circle-outline" size={15} color={C.error} />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          ) : null}
+
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>New Password</Text>
             <View style={styles.inputWrapper}>
@@ -116,7 +140,7 @@ export default function ResetPasswordScreen() {
                 placeholder="Min. 6 characters"
                 placeholderTextColor={C.textTertiary}
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(v) => { setPassword(v); setError(null); }}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 returnKeyType="next"
@@ -168,7 +192,7 @@ export default function ResetPasswordScreen() {
                 placeholder="••••••••"
                 placeholderTextColor={C.textTertiary}
                 value={confirmPassword}
-                onChangeText={setConfirmPassword}
+                onChangeText={(v) => { setConfirmPassword(v); setError(null); }}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 returnKeyType="done"
@@ -206,6 +230,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  successContainer: {
+    flex: 1,
+    paddingHorizontal: 24,
+    gap: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   iconWrap: {
     width: 80,
     height: 80,
@@ -229,6 +260,24 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   form: { width: "100%", gap: 14, marginTop: 8 },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FEF2F2",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.error,
+    lineHeight: 18,
+  },
   fieldGroup: { gap: 6 },
   label: {
     fontSize: 13,
@@ -286,6 +335,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
     marginTop: 4,
+    width: "100%",
   },
   btnText: {
     fontSize: 16,

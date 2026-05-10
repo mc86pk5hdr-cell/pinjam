@@ -4,7 +4,6 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -31,18 +30,24 @@ export default function SignupScreen() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  const clearMessages = () => { setError(null); setInfoMessage(null); };
 
   const handleSignup = async () => {
+    clearMessages();
+
     if (!fullName.trim() || !email.trim() || !password || !confirmPassword) {
-      Alert.alert("Missing fields", "Please fill in all fields.");
+      setError("Please fill in all fields.");
       return;
     }
     if (password !== confirmPassword) {
-      Alert.alert("Password mismatch", "Passwords do not match.");
+      setError("Passwords do not match.");
       return;
     }
     if (password.length < 6) {
-      Alert.alert("Weak password", "Password must be at least 6 characters.");
+      setError("Password must be at least 6 characters.");
       return;
     }
 
@@ -56,18 +61,13 @@ export default function SignupScreen() {
         fullName.trim()
       );
       if (needsEmailConfirmation) {
-        // Supabase email confirmation is enabled — let the user know and send
-        // them to the login screen so they can sign in once confirmed.
-        Alert.alert(
-          "Check your email",
-          "We sent you a confirmation link. Tap it to verify your address, then come back to sign in.",
-          [{ text: "OK", onPress: () => router.replace("/auth/login") }]
+        setInfoMessage(
+          "We sent a confirmation link to " + normalizedEmail + ". Tap it to verify your address, then come back to sign in."
         );
       }
-      // Session was issued immediately — AuthGate detects the new session
-      // and handles navigation (including any pending redirect).
+      // If no confirmation needed, AuthGate detects the new session and navigates automatically.
     } catch (err: any) {
-      Alert.alert("Sign up failed", err.message ?? "Something went wrong.");
+      setError(err.message ?? "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -99,6 +99,27 @@ export default function SignupScreen() {
           <Text style={styles.title}>Create account</Text>
           <Text style={styles.subtitle}>Start renting and listing items today</Text>
 
+          {/* Inline error banner */}
+          {error ? (
+            <View style={styles.errorBanner}>
+              <Ionicons name="alert-circle-outline" size={16} color={C.error} />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          ) : null}
+
+          {/* Info banner (email confirmation) */}
+          {infoMessage ? (
+            <View style={styles.infoBanner}>
+              <Ionicons name="mail-outline" size={16} color={C.tint} />
+              <View style={{ flex: 1, gap: 8 }}>
+                <Text style={styles.infoText}>{infoMessage}</Text>
+                <Pressable onPress={() => router.replace("/auth/login")}>
+                  <Text style={styles.infoLink}>Go to sign in</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
           {/* Full name */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Full Name</Text>
@@ -109,7 +130,7 @@ export default function SignupScreen() {
                 placeholder="Alex Johnson"
                 placeholderTextColor={C.textTertiary}
                 value={fullName}
-                onChangeText={setFullName}
+                onChangeText={(v) => { setFullName(v); clearMessages(); }}
                 autoCapitalize="words"
                 returnKeyType="next"
               />
@@ -126,7 +147,7 @@ export default function SignupScreen() {
                 placeholder="you@example.com"
                 placeholderTextColor={C.textTertiary}
                 value={email}
-                onChangeText={setEmail}
+                onChangeText={(v) => { setEmail(v); clearMessages(); }}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoComplete="email"
@@ -145,7 +166,7 @@ export default function SignupScreen() {
                 placeholder="Min. 6 characters"
                 placeholderTextColor={C.textTertiary}
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(v) => { setPassword(v); clearMessages(); }}
                 secureTextEntry={!showPassword}
                 returnKeyType="next"
               />
@@ -169,7 +190,7 @@ export default function SignupScreen() {
                 placeholder="••••••••"
                 placeholderTextColor={C.textTertiary}
                 value={confirmPassword}
-                onChangeText={setConfirmPassword}
+                onChangeText={(v) => { setConfirmPassword(v); clearMessages(); }}
                 secureTextEntry={!showPassword}
                 returnKeyType="done"
                 onSubmitEditing={handleSignup}
@@ -265,6 +286,46 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: C.textSecondary,
     marginTop: -8,
+  },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FEF2F2",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.error,
+    lineHeight: 18,
+  },
+  infoBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    backgroundColor: "#EFF6FF",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+  },
+  infoText: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: "#1E40AF",
+    lineHeight: 18,
+  },
+  infoLink: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: C.tint,
   },
   fieldGroup: { gap: 6 },
   label: {

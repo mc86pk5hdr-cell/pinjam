@@ -4,7 +4,6 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -29,10 +28,12 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleLogin = async () => {
+    setError(null);
     if (!email.trim() || !password) {
-      Alert.alert("Missing fields", "Please enter your email and password.");
+      setError("Please enter your email and password.");
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -40,7 +41,7 @@ export default function LoginScreen() {
     try {
       await signIn(email.trim().toLowerCase(), password);
     } catch (err: any) {
-      Alert.alert("Login failed", err.message ?? "Something went wrong.");
+      setError(err.message ?? "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -72,17 +73,25 @@ export default function LoginScreen() {
           <Text style={styles.title}>Welcome back</Text>
           <Text style={styles.subtitle}>Sign in to your account</Text>
 
+          {/* Inline error banner */}
+          {error ? (
+            <View style={styles.errorBanner}>
+              <Ionicons name="alert-circle-outline" size={16} color={C.error} />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          ) : null}
+
           {/* Email */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Email</Text>
-            <View style={styles.inputWrapper}>
+            <View style={[styles.inputWrapper, error ? styles.inputError : null]}>
               <Ionicons name="mail-outline" size={18} color={C.textTertiary} style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
                 placeholder="you@example.com"
                 placeholderTextColor={C.textTertiary}
                 value={email}
-                onChangeText={setEmail}
+                onChangeText={(v) => { setEmail(v); setError(null); }}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoComplete="email"
@@ -94,14 +103,14 @@ export default function LoginScreen() {
           {/* Password */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Password</Text>
-            <View style={styles.inputWrapper}>
+            <View style={[styles.inputWrapper, error ? styles.inputError : null]}>
               <Ionicons name="lock-closed-outline" size={18} color={C.textTertiary} style={styles.inputIcon} />
               <TextInput
                 style={[styles.input, styles.inputFlex]}
                 placeholder="••••••••"
                 placeholderTextColor={C.textTertiary}
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(v) => { setPassword(v); setError(null); }}
                 secureTextEntry={!showPassword}
                 autoComplete="password"
                 returnKeyType="done"
@@ -210,6 +219,24 @@ const styles = StyleSheet.create({
     color: C.textSecondary,
     marginTop: -8,
   },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FEF2F2",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.error,
+    lineHeight: 18,
+  },
   fieldGroup: { gap: 6 },
   label: {
     fontSize: 13,
@@ -226,6 +253,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.cardBorder,
     gap: 8,
+  },
+  inputError: {
+    borderColor: C.error,
   },
   inputIcon: { marginRight: 2 },
   input: {

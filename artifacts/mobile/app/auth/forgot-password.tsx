@@ -4,7 +4,6 @@ import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -28,6 +27,7 @@ export default function ForgotPasswordScreen() {
   const [sent, setSent] = useState(false);
   const [resending, setResending] = useState(false);
   const [countdown, setCountdown] = useState(COOLDOWN);
+  const [error, setError] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const startCountdown = () => {
@@ -51,21 +51,22 @@ export default function ForgotPasswordScreen() {
   }, []);
 
   const handleSend = async () => {
+    setError(null);
     if (!email.trim()) {
-      Alert.alert("Enter your email", "Please enter the email linked to your account.");
+      setError("Please enter the email linked to your account.");
       return;
     }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(
+      const { error: supaErr } = await supabase.auth.resetPasswordForEmail(
         email.trim().toLowerCase(),
         { redirectTo: Linking.createURL("auth/reset-password") }
       );
-      if (error) throw error;
+      if (supaErr) throw supaErr;
       setSent(true);
       startCountdown();
     } catch (err: any) {
-      Alert.alert("Error", err.message ?? "Something went wrong.");
+      setError(err.message ?? "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -73,16 +74,17 @@ export default function ForgotPasswordScreen() {
 
   const handleResend = async () => {
     if (!canResend) return;
+    setError(null);
     setResending(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(
+      const { error: supaErr } = await supabase.auth.resetPasswordForEmail(
         email.trim().toLowerCase(),
         { redirectTo: Linking.createURL("auth/reset-password") }
       );
-      if (error) throw error;
+      if (supaErr) throw supaErr;
       startCountdown();
     } catch (err: any) {
-      Alert.alert("Error", err.message ?? "Something went wrong.");
+      setError(err.message ?? "Something went wrong. Please try again.");
     } finally {
       setResending(false);
     }
@@ -123,6 +125,14 @@ export default function ForgotPasswordScreen() {
               Check your inbox for a password reset link. It may take a minute.
             </Text>
 
+            {/* Resend error inline */}
+            {error ? (
+              <View style={styles.errorBanner}>
+                <Ionicons name="alert-circle-outline" size={15} color={C.error} />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            ) : null}
+
             {countdown > 0 ? (
               <Text style={styles.countdownText}>
                 Resend available in {countdown}s
@@ -150,14 +160,22 @@ export default function ForgotPasswordScreen() {
           </View>
         ) : (
           <View style={styles.form}>
-            <View style={styles.inputWrapper}>
+            {/* Inline error */}
+            {error ? (
+              <View style={styles.errorBanner}>
+                <Ionicons name="alert-circle-outline" size={15} color={C.error} />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            ) : null}
+
+            <View style={[styles.inputWrapper, error ? styles.inputError : null]}>
               <Ionicons name="mail-outline" size={18} color={C.textTertiary} />
               <TextInput
                 style={styles.input}
                 placeholder="you@example.com"
                 placeholderTextColor={C.textTertiary}
                 value={email}
-                onChangeText={setEmail}
+                onChangeText={(v) => { setEmail(v); setError(null); }}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 returnKeyType="done"
@@ -232,6 +250,24 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   form: { gap: 14, marginTop: 8 },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FEF2F2",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.error,
+    lineHeight: 18,
+  },
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
@@ -242,6 +278,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.cardBorder,
     gap: 10,
+  },
+  inputError: {
+    borderColor: C.error,
   },
   input: {
     flex: 1,
