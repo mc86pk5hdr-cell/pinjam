@@ -64,10 +64,9 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           !!initialUrl &&
           !initialUrl.includes("reset-password") &&
           !initialUrl.includes("type=recovery");
-        const destination = pendingPath ?? savedPath;
-        if (destination && !hasDeepLink) {
-          router.replace(destination);
-        }
+        if (hasDeepLink) return;
+        const destination = pendingPath ?? savedPath ?? "/(tabs)";
+        router.replace(destination as any);
       });
     }
   }, [session, userId, loading, segments, pathname]);

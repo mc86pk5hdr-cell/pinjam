@@ -4,7 +4,6 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -48,6 +47,7 @@ export default function AddListingScreen() {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [showImageError, setShowImageError] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const isUploading = images.some((img) => img.uploading);
   const hasUploadErrors = images.some((img) => img.error);
@@ -68,23 +68,23 @@ export default function AddListingScreen() {
   };
 
   const handleSubmit = async () => {
+    setFormError(null);
+
     if (!fieldsValid) {
-      Alert.alert("Missing info", "Please fill in all fields.");
+      setFormError("Please fill in all fields before listing your item.");
       return;
     }
     if (readyImages.length === 0) {
       setShowImageError(true);
+      setFormError("At least one photo is required.");
       return;
     }
     if (isUploading) {
-      Alert.alert("Please wait", "Images are still uploading.");
+      setFormError("Photos are still uploading — please wait.");
       return;
     }
     if (hasUploadErrors) {
-      Alert.alert(
-        "Upload errors",
-        "Some images failed to upload. Remove them and try again."
-      );
+      setFormError("Some photos failed to upload. Remove them and try again.");
       return;
     }
 
@@ -113,7 +113,7 @@ export default function AddListingScreen() {
 
       router.back();
     } catch {
-      Alert.alert("Error", "Could not save your listing. Please try again.");
+      setFormError("Could not save your listing. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -148,7 +148,7 @@ export default function AddListingScreen() {
           placeholder="e.g. Canon EOS R5 Camera"
           placeholderTextColor={C.textTertiary}
           value={title}
-          onChangeText={setTitle}
+          onChangeText={(v) => { setTitle(v); setFormError(null); }}
           returnKeyType="next"
         />
       </View>
@@ -161,7 +161,7 @@ export default function AddListingScreen() {
           placeholder="Describe your item, condition, what's included..."
           placeholderTextColor={C.textTertiary}
           value={description}
-          onChangeText={setDescription}
+          onChangeText={(v) => { setDescription(v); setFormError(null); }}
           multiline
           numberOfLines={4}
           returnKeyType="next"
@@ -216,7 +216,7 @@ export default function AddListingScreen() {
           placeholder="0.00"
           placeholderTextColor={C.textTertiary}
           value={price}
-          onChangeText={setPrice}
+          onChangeText={(v) => { setPrice(v); setFormError(null); }}
           keyboardType="decimal-pad"
           returnKeyType="next"
         />
@@ -230,10 +230,18 @@ export default function AddListingScreen() {
           placeholder="e.g. San Francisco, CA"
           placeholderTextColor={C.textTertiary}
           value={location}
-          onChangeText={setLocation}
+          onChangeText={(v) => { setLocation(v); setFormError(null); }}
           returnKeyType="done"
         />
       </View>
+
+      {/* Inline form error */}
+      {formError && (
+        <View style={styles.errorBanner}>
+          <Ionicons name="alert-circle-outline" size={16} color={C.error} />
+          <Text style={styles.errorBannerText}>{formError}</Text>
+        </View>
+      )}
 
       {/* Submit */}
       <Pressable
@@ -323,6 +331,23 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Inter_500Medium",
     color: C.textSecondary,
+  },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: C.error + "12",
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: C.error + "30",
+  },
+  errorBannerText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: C.error,
+    flex: 1,
   },
   submitButton: {
     flexDirection: "row",

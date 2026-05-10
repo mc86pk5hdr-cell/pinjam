@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
+  Dimensions,
   FlatList,
   Image,
   Platform,
@@ -63,6 +63,9 @@ export default function ListingDetailScreen() {
   const [renting, setRenting] = useState(false);
   const [rentingStep, setRentingStep] = useState("");
   const [messaging, setMessaging] = useState(false);
+  const [rentError, setRentError] = useState<string | null>(null);
+  const [messageError, setMessageError] = useState<string | null>(null);
+  const screenWidth = Dimensions.get("window").width;
 
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
@@ -94,6 +97,7 @@ export default function ListingDetailScreen() {
   const handleMessage = async () => {
     if (isOwner) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setMessageError(null);
     setMessaging(true);
     try {
       const conv = await getOrCreateConversation({
@@ -108,18 +112,14 @@ export default function ListingDetailScreen() {
         `/chat/${conv.id}?recipientName=${encodeURIComponent(listing.ownerName)}&listingTitle=${encodeURIComponent(listing.title)}`
       );
     } catch {
-      Alert.alert("Error", "Could not start a conversation. Please try again.");
+      setMessageError("Could not start a conversation. Please try again.");
     } finally {
       setMessaging(false);
     }
   };
 
   const handleRent = async () => {
-    if (isOwner) {
-      Alert.alert("Your listing", "You cannot rent your own listing.");
-      return;
-    }
-
+    setRentError(null);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setRenting(true);
 
@@ -162,7 +162,7 @@ export default function ListingDetailScreen() {
     } catch (err: any) {
       const msg =
         err?.data?.error ?? err?.message ?? "Something went wrong. Please try again.";
-      Alert.alert("Could not start payment", msg);
+      setRentError(msg);
     } finally {
       setRenting(false);
       setRentingStep("");
@@ -183,7 +183,7 @@ export default function ListingDetailScreen() {
             renderItem={({ item }) => (
               <Image
                 source={{ uri: getImageUrl(item.objectPath) }}
-                style={styles.heroImage}
+                style={[styles.heroImage, { width: screenWidth }]}
                 resizeMode="cover"
               />
             )}
@@ -324,41 +324,51 @@ export default function ListingDetailScreen() {
       </ScrollView>
 
       {!isOwner && listing.status === "available" && (
-        <View
-          style={[
-            styles.footer,
-            { paddingBottom: bottomPad + 16 },
-          ]}
-        >
-          <View>
-            <Text style={styles.footerLabel}>
-              Total for {selectedDays} day{selectedDays !== 1 ? "s" : ""}
-            </Text>
-            <Text style={styles.footerPrice}>${total}</Text>
-          </View>
-          <View style={styles.footerActions}>
-            <Pressable
-              onPress={handleMessage}
-              disabled={messaging}
-              style={({ pressed }) => [
-                styles.msgButton,
-                { opacity: pressed || messaging ? 0.7 : 1 },
-              ]}
-            >
-              <Ionicons name={messaging ? "hourglass-outline" : "chatbubble-ellipses-outline"} size={20} color={C.tint} />
-            </Pressable>
-            <Pressable
-              onPress={handleRent}
-              disabled={renting}
-              style={({ pressed }) => [
-                styles.rentButton,
-                { opacity: pressed || renting ? 0.75 : 1 },
-              ]}
-            >
-              <Text style={styles.rentButtonText}>
-                {renting ? (rentingStep || "Processing...") : "Rent Now"}
+        <View>
+          {(rentError || messageError) && (
+            <View style={styles.footerError}>
+              <Ionicons name="alert-circle-outline" size={14} color={C.error} />
+              <Text style={styles.footerErrorText} numberOfLines={2}>
+                {rentError ?? messageError}
               </Text>
-            </Pressable>
+            </View>
+          )}
+          <View
+            style={[
+              styles.footer,
+              { paddingBottom: bottomPad + 16 },
+            ]}
+          >
+            <View>
+              <Text style={styles.footerLabel}>
+                Total for {selectedDays} day{selectedDays !== 1 ? "s" : ""}
+              </Text>
+              <Text style={styles.footerPrice}>${total}</Text>
+            </View>
+            <View style={styles.footerActions}>
+              <Pressable
+                onPress={handleMessage}
+                disabled={messaging}
+                style={({ pressed }) => [
+                  styles.msgButton,
+                  { opacity: pressed || messaging ? 0.7 : 1 },
+                ]}
+              >
+                <Ionicons name={messaging ? "hourglass-outline" : "chatbubble-ellipses-outline"} size={20} color={C.tint} />
+              </Pressable>
+              <Pressable
+                onPress={handleRent}
+                disabled={renting}
+                style={({ pressed }) => [
+                  styles.rentButton,
+                  { opacity: pressed || renting ? 0.75 : 1 },
+                ]}
+              >
+                <Text style={styles.rentButtonText}>
+                  {renting ? (rentingStep || "Processing...") : "Rent Now"}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       )}
@@ -408,7 +418,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   heroImage: {
-    width: 390,
     height: 260,
   },
   imageDotRow: {
@@ -702,5 +711,21 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
     color: "#fff",
+  },
+  footerError: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: C.error + "12",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: C.error + "25",
+  },
+  footerErrorText: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    color: C.error,
+    flex: 1,
   },
 });
