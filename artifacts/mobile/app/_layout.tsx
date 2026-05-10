@@ -10,7 +10,7 @@ import * as Linking from "expo-linking";
 import { Stack, router, usePathname, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useRef } from "react";
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -58,7 +58,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       Promise.all([
         consumePendingRedirect(),
         restoreSavedPath(userId),
-        Linking.getInitialURL(),
+        Platform.OS === "web" ? Promise.resolve(null) : Linking.getInitialURL(),
       ]).then(([pendingPath, savedPath, initialUrl]) => {
         const hasDeepLink =
           !!initialUrl &&
