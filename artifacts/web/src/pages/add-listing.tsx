@@ -1,0 +1,390 @@
+import { useState, useRef } from "react";
+import { useLocation } from "wouter";
+import { Upload, X, Star, ChevronLeft } from "lucide-react";
+import { ALL_CATEGORIES, PRICING_TYPES } from "@workspace/shared";
+import type { RentalPricingType } from "@workspace/shared";
+import { useListings } from "@/context/ListingsContext";
+import { useAuth } from "@/context/AuthContext";
+import { Navbar } from "@/components/Navbar";
+import { Button } from "@/components/ui/button";
+import { apiUrl } from "@/lib/api";
+
+interface UploadedFile {
+  file: File;
+  preview: string;
+  progress: number;
+  objectPath: string | null;
+  error: string | null;
+}
+
+const MAX_IMAGES = 10;
+const MAX_SIZE_MB = 10;
+
+async function uploadFile(file: File, onProgress: (p: number) => void): Promise<string> {
+  const metaRes = await fetch(apiUrl("/storage/uploads/request-url"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+  });
+  if (!metaRes.ok) throw new Error("Could not get upload URL");
+  const { uploadURL, objectPath } = await metaRes.json();
+
+  onProgress(30);
+  const uploadRes = await fetch(uploadURL, {
+    method: "PUT",
+    headers: { "Content-Type": file.type },
+    body: file,
+  });
+  if (!uploadRes.ok) throw new Error("Upload failed");
+  onProgress(100);
+  return objectPath as string;
+}
+
+export default function AddListingPage() {
+  const { user, profile } = useAuth();
+  const { addListing } = useListings();
+  const [, navigate] = useLocation();
+
+  const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [coverId, setCoverId] = useState<number>(0);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("");
+  const [pricingType, setPricingType] = useState<RentalPricingType>("daily");
+  const [price, setPrice] = useState("");
+  const [location, setLocation] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  if (!user) {
+    navigate("/auth/login?redirect=/add-listing");
+    return null;
+  }
+
+  const handleFiles = (inputFiles: FileList | null) => {
+    if (!inputFiles) return;
+    const toAdd = Array.from(inputFiles).slice(0, MAX_IMAGES - files.length);
+    const newFiles: UploadedFile[] = toAdd
+      .filter((f) => {
+        if (!f.type.startsWith("image/")) return false;
+        if (f.size > MAX_SIZE_MB * 1024 * 1024) return false;
+        return true;
+      })
+      .map((f) => ({
+        file: f,
+        preview: URL.createObjectURL(f),
+        progress: 0,
+        objectPath: null,
+        error: null,
+      }));
+    setFiles((prev) => [...prev, ...newFiles]);
+  };
+
+  const removeFile = (index: number) => {
+    setFiles((prev) => {
+      URL.revokeObjectURL(prev[index].preview);
+      const next = prev.filter((_, i) => i !== index);
+      if (coverId >= next.length) setCoverId(0);
+      return next;
+    });
+  };
+
+  const isValid =
+    files.length >= 1 &&
+    title.trim().length >= 3 &&
+    description.trim().length >= 10 &&
+    category &&
+    parseFloat(price) > 0 &&
+    location.trim().length >= 2;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isValid) return;
+    setSubmitting(true);
+    setError("");
+
+    try {
+      // Upload images concurrently
+      const uploaded: (string | null)[] = await Promise.all(
+        files.map(async (f, idx) => {
+          try {
+            const objectPath = await uploadFile(f.file, (p) => {
+              setFiles((prev) => {
+                const next = [...prev];
+                next[idx] = { ...next[idx], progress: p };
+                return next;
+              });
+            });
+            setFiles((prev) => {
+              const next = [...prev];
+              next[idx] = { ...next[idx], objectPath };
+              return next;
+            });
+            return objectPath;
+          } catch (err: any) {
+            setFiles((prev) => {
+              const next = [...prev];
+              next[idx] = { ...next[idx], error: err.message ?? "Upload failed" };
+              return next;
+            });
+            return null;
+          }
+        })
+      );
+
+      const validPaths = uploaded.filter((p): p is string => p !== null);
+      if (validPaths.length === 0) throw new Error("All image uploads failed");
+
+      const images = validPaths.map((objectPath, i) => ({
+        objectPath,
+        isCover: i === coverId,
+        sortOrder: i,
+      }));
+
+      const catDef = ALL_CATEGORIES.find((c) => c.slug === category);
+      const listingId = addListing({
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        rentalPricingType: pricingType,
+        rentalPrice: parseFloat(price),
+        location: location.trim(),
+        imageColor: catDef?.color ?? "#6366F1",
+        images,
+        status: "available",
+      });
+
+      // Save images to DB
+      try {
+        await fetch(apiUrl(`/listings/${listingId}/images`), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ images }),
+        });
+      } catch {}
+
+      navigate(`/listing/${listingId}`);
+    } catch (err: any) {
+      setError(err.message ?? "Failed to create listing");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Navbar />
+      <div className="max-w-2xl mx-auto px-4 py-6">
+        <button onClick={() => navigate("/")} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors">
+          <ChevronLeft className="w-4 h-4" />
+          Back
+        </button>
+
+        <h1 className="text-2xl font-bold text-foreground mb-6">List an Item</h1>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Photos */}
+          <div className="bg-card border border-card-border rounded-2xl p-5">
+            <h2 className="text-sm font-semibold text-foreground mb-1">Photos <span className="text-destructive">*</span></h2>
+            <p className="text-xs text-muted-foreground mb-3">Add up to {MAX_IMAGES} photos. First image is the cover.</p>
+
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-3">
+              {files.map((f, i) => (
+                <div key={i} className="relative aspect-square rounded-xl overflow-hidden bg-muted border-2 border-transparent group">
+                  <img src={f.preview} alt="" className="w-full h-full object-cover" />
+                  {f.progress > 0 && f.progress < 100 && (
+                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                      <div className="w-8 h-8 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                    </div>
+                  )}
+                  {f.error && (
+                    <div className="absolute inset-0 bg-destructive/20 flex items-center justify-center">
+                      <span className="text-xs text-destructive font-medium text-center px-1">Failed</span>
+                    </div>
+                  )}
+                  {/* Cover badge */}
+                  {i === coverId && (
+                    <div className="absolute bottom-1 left-1 bg-primary text-white text-xs px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
+                      <Star className="w-2.5 h-2.5 fill-white" />
+                      Cover
+                    </div>
+                  )}
+                  {/* Actions */}
+                  <div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    {i !== coverId && (
+                      <button
+                        type="button"
+                        onClick={() => setCoverId(i)}
+                        className="w-6 h-6 bg-primary rounded-full flex items-center justify-center"
+                        title="Set as cover"
+                      >
+                        <Star className="w-3 h-3 text-white" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeFile(i)}
+                      className="w-6 h-6 bg-black/60 rounded-full flex items-center justify-center"
+                    >
+                      <X className="w-3 h-3 text-white" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {files.length < MAX_IMAGES && (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-primary/50 bg-muted/50 flex flex-col items-center justify-center gap-1 transition-colors"
+                >
+                  <Upload className="w-5 h-5 text-muted-foreground" />
+                  <span className="text-xs text-muted-foreground">Add</span>
+                </button>
+              )}
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => handleFiles(e.target.files)}
+            />
+            {files.length === 0 && (
+              <p className="text-xs text-destructive">At least 1 photo is required</p>
+            )}
+          </div>
+
+          {/* Details */}
+          <div className="bg-card border border-card-border rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-foreground">Item Details</h2>
+
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Title <span className="text-destructive">*</span></label>
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Sony A7III Camera Kit"
+                maxLength={80}
+                className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              />
+              <p className="text-xs text-muted-foreground mt-1 text-right">{title.length}/80</p>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Description <span className="text-destructive">*</span></label>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Describe your item, its condition, what's included…"
+                rows={4}
+                maxLength={1000}
+                className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary resize-none"
+              />
+              <p className="text-xs text-muted-foreground mt-1 text-right">{description.length}/1000</p>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Category <span className="text-destructive">*</span></label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              >
+                <option value="">Select a category…</option>
+                {ALL_CATEGORIES.filter((c) => !c.parent).map((c) => (
+                  <optgroup key={c.slug} label={c.label}>
+                    <option value={c.slug}>{c.label}</option>
+                    {ALL_CATEGORIES.filter((sub) => sub.parent === c.slug).map((sub) => (
+                      <option key={sub.slug} value={sub.slug}>
+                        {"\u00A0\u00A0"}{sub.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Location <span className="text-destructive">*</span></label>
+              <input
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="e.g. San Francisco, CA"
+                className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              />
+            </div>
+          </div>
+
+          {/* Pricing */}
+          <div className="bg-card border border-card-border rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-foreground">Pricing</h2>
+
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Pricing Type</label>
+              <div className="grid grid-cols-3 gap-2">
+                {PRICING_TYPES.map((pt) => (
+                  <button
+                    key={pt.value}
+                    type="button"
+                    onClick={() => setPricingType(pt.value)}
+                    className={`py-2 px-3 rounded-lg border text-sm font-medium transition-all ${
+                      pricingType === pt.value
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background border-border hover:border-primary/50"
+                    }`}
+                  >
+                    {pt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                Price per {PRICING_TYPES.find((p) => p.value === pricingType)?.unit} <span className="text-destructive">*</span>
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium">$</span>
+                <input
+                  type="number"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  placeholder="0.00"
+                  min="1"
+                  step="0.01"
+                  className="w-full text-sm pl-7 pr-4 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                />
+              </div>
+            </div>
+          </div>
+
+          {error && (
+            <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-xl px-4 py-3">
+              {error}
+            </div>
+          )}
+
+          <Button
+            type="submit"
+            className="w-full"
+            size="lg"
+            disabled={!isValid || submitting}
+          >
+            {submitting ? (
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                Uploading & Creating…
+              </div>
+            ) : (
+              "Publish Listing"
+            )}
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,162 @@
+import { Link, useLocation, useSearch } from "wouter";
+import { Search, Heart, Package, MessageCircle, User, Plus, X } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { Button } from "@/components/ui/button";
+
+interface NavbarProps {
+  onSearch?: (q: string) => void;
+  searchValue?: string;
+}
+
+export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
+  const [location, navigate] = useLocation();
+  const { user, profile, signOut } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [localSearch, setLocalSearch] = useState(searchValue);
+
+  useEffect(() => {
+    setLocalSearch(searchValue);
+  }, [searchValue]);
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (location !== "/") navigate("/");
+    onSearch?.(localSearch);
+  };
+
+  const initials = (profile?.full_name ?? user?.email ?? "U")
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+
+  const navLink = (to: string, icon: React.ReactNode, label: string) => {
+    const active = location === to;
+    return (
+      <Link href={to}>
+        <button
+          className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg transition-colors text-xs font-medium ${
+            active
+              ? "text-primary bg-primary/10"
+              : "text-muted-foreground hover:text-foreground hover:bg-muted"
+          }`}
+        >
+          {icon}
+          <span>{label}</span>
+        </button>
+      </Link>
+    );
+  };
+
+  return (
+    <header className="sticky top-0 z-50 bg-card border-b border-border shadow-xs">
+      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center gap-4">
+        {/* Logo */}
+        <Link href="/">
+          <span className="text-xl font-bold text-primary tracking-tight cursor-pointer select-none">
+            Pinjam
+          </span>
+        </Link>
+
+        {/* Search */}
+        <form onSubmit={handleSearch} className="flex-1 max-w-lg">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <input
+              type="search"
+              placeholder="Search listings..."
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-border bg-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
+            />
+            {localSearch && (
+              <button
+                type="button"
+                onClick={() => { setLocalSearch(""); onSearch?.(""); }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </form>
+
+        {/* Nav links */}
+        <nav className="hidden md:flex items-center gap-1">
+          {navLink("/saved", <Heart className="w-4 h-4" />, "Saved")}
+          {navLink("/rentals", <Package className="w-4 h-4" />, "Rentals")}
+          {navLink("/messages", <MessageCircle className="w-4 h-4" />, "Messages")}
+        </nav>
+
+        {/* Add listing */}
+        <Link href="/add-listing">
+          <Button size="sm" className="hidden md:flex gap-1.5">
+            <Plus className="w-4 h-4" />
+            List Item
+          </Button>
+        </Link>
+
+        {/* Auth */}
+        {user ? (
+          <div className="relative" ref={menuRef}>
+            <button
+              onClick={() => setMenuOpen((o) => !o)}
+              className="w-9 h-9 rounded-full bg-primary text-primary-foreground text-sm font-semibold flex items-center justify-center hover:opacity-90 transition"
+            >
+              {profile?.profile_photo ? (
+                <img src={profile.profile_photo} alt="" className="w-9 h-9 rounded-full object-cover" />
+              ) : (
+                initials
+              )}
+            </button>
+            {menuOpen && (
+              <div className="absolute right-0 mt-2 w-48 bg-card border border-border rounded-xl shadow-lg py-1 z-50">
+                <div className="px-3 py-2 border-b border-border">
+                  <p className="text-sm font-medium truncate">{profile?.full_name ?? user.email}</p>
+                  <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                </div>
+                <Link href="/profile">
+                  <button onClick={() => setMenuOpen(false)} className="w-full text-left px-3 py-2 text-sm hover:bg-muted transition">
+                    My Profile
+                  </button>
+                </Link>
+                <Link href="/add-listing">
+                  <button onClick={() => setMenuOpen(false)} className="w-full text-left px-3 py-2 text-sm hover:bg-muted transition">
+                    List an Item
+                  </button>
+                </Link>
+                <hr className="my-1 border-border" />
+                <button
+                  onClick={() => { signOut(); setMenuOpen(false); }}
+                  className="w-full text-left px-3 py-2 text-sm text-destructive hover:bg-muted transition"
+                >
+                  Sign Out
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <Link href="/auth/login">
+            <Button size="sm" variant="outline" className="gap-1.5">
+              <User className="w-4 h-4" />
+              Sign In
+            </Button>
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+}
