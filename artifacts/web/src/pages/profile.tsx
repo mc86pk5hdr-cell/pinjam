@@ -236,7 +236,7 @@ export default function ProfilePage() {
                       </>
                     ) : (
                       <>
-                        <Link href={`/listing/${listing.id}`}>
+                        <Link href={`/listing/${listing.id}/edit`}>
                           <button className="text-muted-foreground hover:text-primary transition-colors" title="Edit listing">
                             <Pencil className="w-4 h-4" />
                           </button>

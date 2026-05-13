@@ -16,6 +16,7 @@ import RentalsPage from "@/pages/rentals";
 import MessagesPage from "@/pages/messages";
 import ProfilePage from "@/pages/profile";
 import AddListingPage from "@/pages/add-listing";
+import EditListingPage from "@/pages/edit-listing";
 
 const queryClient = new QueryClient();
 
@@ -40,6 +41,9 @@ function Router() {
       </Route>
       <Route path="/add-listing">
         <ProtectedRoute><AddListingPage /></ProtectedRoute>
+      </Route>
+      <Route path="/listing/:id/edit">
+        <ProtectedRoute><EditListingPage /></ProtectedRoute>
       </Route>
       <Route component={NotFound} />
     </Switch>

@@ -148,55 +148,67 @@ export default function ListingDetailPage() {
         <div className="grid md:grid-cols-5 gap-8">
           {/* Left: images + details */}
           <div className="md:col-span-3 space-y-6">
-            {/* Image gallery */}
-            <div className="relative bg-muted rounded-2xl overflow-hidden" style={{ aspectRatio: "4/3" }}>
+            {/* Image gallery — horizontal scroll-snap (swipeable on touch) */}
+            <div className="rounded-2xl overflow-hidden bg-muted" style={{ aspectRatio: "4/3" }}>
               {allImages.length > 0 ? (
-                <>
-                  <img
-                    src={imageUrl(allImages[currentImg].objectPath)}
-                    alt={listing.title}
-                    className="w-full h-full object-cover"
-                  />
+                <div className="relative w-full h-full">
+                  {/* Scrollable track */}
+                  <div
+                    className="flex w-full h-full overflow-x-auto snap-x snap-mandatory scrollbar-hide"
+                    style={{ scrollBehavior: "smooth" }}
+                    onScroll={(e) => {
+                      const el = e.currentTarget;
+                      const idx = Math.round(el.scrollLeft / el.offsetWidth);
+                      setCurrentImg(idx);
+                    }}
+                    ref={(el) => {
+                      if (el && el.scrollLeft !== currentImg * el.offsetWidth) {
+                        el.scrollTo({ left: currentImg * el.offsetWidth, behavior: "smooth" });
+                      }
+                    }}
+                  >
+                    {allImages.map((img, i) => (
+                      <div key={i} className="flex-shrink-0 w-full h-full snap-center snap-always">
+                        <img
+                          src={imageUrl(img.objectPath)}
+                          alt={`${listing.title} — photo ${i + 1}`}
+                          className="w-full h-full object-cover"
+                          draggable={false}
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Prev/Next buttons (visible on hover / desktop) */}
                   {allImages.length > 1 && (
                     <>
                       <button
-                        onClick={() => setCurrentImg((i) => (i - 1 + allImages.length) % allImages.length)}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-black/50 text-white rounded-full flex items-center justify-center hover:bg-black/70 transition"
+                        onClick={() => setCurrentImg((i) => Math.max(0, i - 1))}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-black/50 text-white rounded-full flex items-center justify-center hover:bg-black/70 transition opacity-0 hover:opacity-100 focus:opacity-100"
+                        style={{ opacity: currentImg > 0 ? undefined : 0, pointerEvents: currentImg > 0 ? undefined : "none" }}
                       >
                         <ChevronLeft className="w-5 h-5" />
                       </button>
                       <button
-                        onClick={() => setCurrentImg((i) => (i + 1) % allImages.length)}
+                        onClick={() => setCurrentImg((i) => Math.min(allImages.length - 1, i + 1))}
                         className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-black/50 text-white rounded-full flex items-center justify-center hover:bg-black/70 transition"
+                        style={{ opacity: currentImg < allImages.length - 1 ? 1 : 0, pointerEvents: currentImg < allImages.length - 1 ? undefined : "none" }}
                       >
                         <ChevronRight className="w-5 h-5" />
                       </button>
-                      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
+
+                      {/* Dot indicators */}
+                      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 pointer-events-none">
                         {allImages.map((_, i) => (
-                          <button
+                          <div
                             key={i}
-                            onClick={() => setCurrentImg(i)}
-                            className={`w-1.5 h-1.5 rounded-full transition-all ${i === currentImg ? "bg-white w-4" : "bg-white/60"}`}
+                            className={`h-1.5 rounded-full transition-all duration-200 ${i === currentImg ? "bg-white w-4" : "bg-white/60 w-1.5"}`}
                           />
                         ))}
                       </div>
                     </>
                   )}
-                  {/* Thumbnail strip */}
-                  {allImages.length > 1 && (
-                    <div className="absolute bottom-0 left-0 right-0 flex gap-1 p-2 bg-gradient-to-t from-black/40 to-transparent overflow-x-auto">
-                      {allImages.map((img, i) => (
-                        <button
-                          key={i}
-                          onClick={() => setCurrentImg(i)}
-                          className={`flex-shrink-0 w-12 h-12 rounded-lg overflow-hidden border-2 transition-all ${i === currentImg ? "border-white" : "border-transparent opacity-70"}`}
-                        >
-                          <img src={imageUrl(img.objectPath)} alt="" className="w-full h-full object-cover" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </>
+                </div>
               ) : (
                 <div
                   className="w-full h-full flex items-center justify-center text-7xl"

@@ -72,6 +72,23 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => {
+    const toHydrate = listings.filter((l) => !l.images?.length);
+    if (toHydrate.length === 0) return;
+    toHydrate.forEach(async (l) => {
+      try {
+        const res = await fetch(apiUrl(`/listings/${l.id}/images`));
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.images?.length > 0) {
+          setListings((prev) =>
+            prev.map((p) => (p.id === l.id ? { ...p, images: data.images } : p))
+          );
+        }
+      } catch {}
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
     localStorage.setItem(STORAGE_KEY_LISTINGS, JSON.stringify(listings));
   }, [listings]);
 
