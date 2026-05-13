@@ -88,7 +88,8 @@ export default function MessagesPage() {
       const res = await fetch(apiUrl(`/conversations/${convId}/messages`));
       if (res.ok) {
         const data = await res.json();
-        setMessages(data.reverse ? data.reverse() : data);
+        const msgs: Message[] = Array.isArray(data) ? data : [];
+        setMessages([...msgs].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
       }
     } catch {}
   }, []);

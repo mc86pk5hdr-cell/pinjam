@@ -47,6 +47,9 @@ export default function RentalsPage() {
   const { myRentals, getListingById } = useListings();
   const [apiBookings, setApiBookings] = useState<ApiBooking[]>([]);
   const [loadingApi, setLoadingApi] = useState(false);
+  const [showBookedBanner, setShowBookedBanner] = useState(() =>
+    new URLSearchParams(window.location.search).get("booked") === "1"
+  );
 
   useEffect(() => {
     if (!user) return;
@@ -143,6 +146,13 @@ export default function RentalsPage() {
     <div className="min-h-screen bg-background">
       <Navbar />
       <div className="max-w-3xl mx-auto px-4 py-6">
+        {showBookedBanner && (
+          <div className="mb-4 bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">✅ Booking confirmed! Your rental is pending payment.</span>
+            <button onClick={() => setShowBookedBanner(false)} className="text-green-600 hover:text-green-800 text-xs font-medium flex-shrink-0">Dismiss</button>
+          </div>
+        )}
+
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-foreground">My Rentals</h1>
           <p className="text-sm text-muted-foreground mt-1">

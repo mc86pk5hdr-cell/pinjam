@@ -124,7 +124,7 @@ export default function ListingDetailPage() {
         bookingId: data.id,
       });
       setBooking("success");
-      setTimeout(() => navigate("/rentals"), 1500);
+      setTimeout(() => navigate("/rentals?booked=1"), 1500);
     } catch (e: any) {
       setBooking("error");
       setBookingError(e.message ?? "Booking failed. Please try again.");
