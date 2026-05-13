@@ -71,6 +71,12 @@ router.post("/bookings", async (req, res): Promise<void> => {
     return;
   }
 
+  const authedUserId = await getAuthedUserId(req.headers.authorization);
+  if (!authedUserId || authedUserId !== parsed.data.renterId) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
   const {
     listingId,
     listingTitle,

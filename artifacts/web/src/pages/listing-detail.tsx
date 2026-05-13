@@ -13,12 +13,13 @@ import { useAuth } from "@/context/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { apiUrl, imageUrl } from "@/lib/api";
+import { supabase } from "@/lib/supabase";
 
 interface Review {
   id: string;
   reviewerName: string;
   rating: number;
-  comment: string;
+  reviewText: string | null;
   createdAt: string;
 }
 
@@ -81,6 +82,7 @@ export default function ListingDetailPage() {
     setBooking("loading");
     setBookingError("");
     try {
+      const { data: { session } } = await supabase.auth.getSession();
       const unitDays =
         listing.rentalPricingType === "weekly" ? 7 :
         listing.rentalPricingType === "monthly" ? 30 : 1;
@@ -88,9 +90,11 @@ export default function ListingDetailPage() {
       const pricePerDay = totalPrice / days;
       const startDate = new Date(Date.now() + 86400000);
       const endDate = new Date(startDate.getTime() + days * 86400000);
+      const bookingHeaders: Record<string, string> = { "Content-Type": "application/json" };
+      if (session?.access_token) bookingHeaders["Authorization"] = `Bearer ${session.access_token}`;
       const res = await fetch(apiUrl("/bookings"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: bookingHeaders,
         body: JSON.stringify({
           listingId: listing.id,
           listingTitle: listing.title,
@@ -278,7 +282,7 @@ export default function ListingDetailPage() {
                           ))}
                         </div>
                       </div>
-                      <p className="text-sm text-muted-foreground">{r.comment}</p>
+                      {r.reviewText && <p className="text-sm text-muted-foreground">{r.reviewText}</p>}
                     </div>
                   ))}
                 </div>

@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
-import { Upload, X, Star, ChevronLeft } from "lucide-react";
+import { Upload, X, Star, ChevronLeft, ChevronRight, Check } from "lucide-react";
 import { ALL_CATEGORIES, PRICING_TYPES } from "@workspace/shared";
 import type { RentalPricingType } from "@workspace/shared";
 import { useListings } from "@/context/ListingsContext";
@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { apiUrl } from "@/lib/api";
+import { supabase } from "@/lib/supabase";
 
 interface UploadedFile {
   file: File;
@@ -19,11 +20,21 @@ interface UploadedFile {
 
 const MAX_IMAGES = 10;
 const MAX_SIZE_MB = 10;
+const TOTAL_STEPS = 3;
 
-async function uploadFile(file: File, onProgress: (p: number) => void): Promise<string> {
+const STEP_LABELS = ["Photos", "Details", "Pricing"];
+
+async function uploadFile(
+  file: File,
+  token: string | null,
+  onProgress: (p: number) => void
+): Promise<string> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
   const metaRes = await fetch(apiUrl("/storage/uploads/request-url"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
   });
   if (!metaRes.ok) throw new Error("Could not get upload URL");
@@ -45,14 +56,19 @@ export default function AddListingPage() {
   const { addListing } = useListings();
   const [, navigate] = useLocation();
 
+  const [step, setStep] = useState(1);
+
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [coverId, setCoverId] = useState<number>(0);
+
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
+  const [location, setLocation] = useState("");
+
   const [pricingType, setPricingType] = useState<RentalPricingType>("daily");
   const [price, setPrice] = useState("");
-  const [location, setLocation] = useState("");
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -66,11 +82,7 @@ export default function AddListingPage() {
     if (!inputFiles) return;
     const toAdd = Array.from(inputFiles).slice(0, MAX_IMAGES - files.length);
     const newFiles: UploadedFile[] = toAdd
-      .filter((f) => {
-        if (!f.type.startsWith("image/")) return false;
-        if (f.size > MAX_SIZE_MB * 1024 * 1024) return false;
-        return true;
-      })
+      .filter((f) => f.type.startsWith("image/") && f.size <= MAX_SIZE_MB * 1024 * 1024)
       .map((f) => ({
         file: f,
         preview: URL.createObjectURL(f),
@@ -90,26 +102,28 @@ export default function AddListingPage() {
     });
   };
 
-  const isValid =
-    files.length >= 1 &&
-    title.trim().length >= 3 &&
-    description.trim().length >= 10 &&
-    category &&
-    parseFloat(price) > 0 &&
-    location.trim().length >= 2;
+  const step1Valid = files.length >= 1;
+  const step2Valid = title.trim().length >= 3 && description.trim().length >= 10 && !!category && location.trim().length >= 2;
+  const step3Valid = parseFloat(price) > 0;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isValid) return;
+  const canNext =
+    (step === 1 && step1Valid) ||
+    (step === 2 && step2Valid) ||
+    (step === 3 && step3Valid);
+
+  const handleSubmit = async () => {
+    if (!step3Valid) return;
     setSubmitting(true);
     setError("");
 
     try {
-      // Upload images concurrently
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token ?? null;
+
       const uploaded: (string | null)[] = await Promise.all(
         files.map(async (f, idx) => {
           try {
-            const objectPath = await uploadFile(f.file, (p) => {
+            const objectPath = await uploadFile(f.file, token, (p) => {
               setFiles((prev) => {
                 const next = [...prev];
                 next[idx] = { ...next[idx], progress: p };
@@ -155,11 +169,12 @@ export default function AddListingPage() {
         status: "available",
       });
 
-      // Save images to DB
       try {
+        const imgHeaders: Record<string, string> = { "Content-Type": "application/json" };
+        if (token) imgHeaders["Authorization"] = `Bearer ${token}`;
         await fetch(apiUrl(`/listings/${listingId}/images`), {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: imgHeaders,
           body: JSON.stringify({ images }),
         });
       } catch {}
@@ -176,20 +191,48 @@ export default function AddListingPage() {
     <div className="min-h-screen bg-background">
       <Navbar />
       <div className="max-w-2xl mx-auto px-4 py-6">
-        <button onClick={() => navigate("/")} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors">
+        <button onClick={() => navigate("/")} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6 transition-colors">
           <ChevronLeft className="w-4 h-4" />
           Back
         </button>
 
         <h1 className="text-2xl font-bold text-foreground mb-6">List an Item</h1>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Photos */}
-          <div className="bg-card border border-card-border rounded-2xl p-5">
-            <h2 className="text-sm font-semibold text-foreground mb-1">Photos <span className="text-destructive">*</span></h2>
-            <p className="text-xs text-muted-foreground mb-3">Add up to {MAX_IMAGES} photos. First image is the cover.</p>
+        {/* Step indicator */}
+        <div className="flex items-center gap-0 mb-8">
+          {STEP_LABELS.map((label, i) => {
+            const n = i + 1;
+            const done = n < step;
+            const active = n === step;
+            return (
+              <div key={n} className="flex items-center flex-1 last:flex-none">
+                <div className="flex flex-col items-center gap-1">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold transition-all ${
+                    done ? "bg-primary text-primary-foreground" :
+                    active ? "bg-primary text-primary-foreground ring-4 ring-primary/20" :
+                    "bg-muted text-muted-foreground"
+                  }`}>
+                    {done ? <Check className="w-4 h-4" /> : n}
+                  </div>
+                  <span className={`text-xs font-medium ${active ? "text-primary" : "text-muted-foreground"}`}>{label}</span>
+                </div>
+                {i < TOTAL_STEPS - 1 && (
+                  <div className={`flex-1 h-0.5 mx-2 mb-4 transition-all ${done ? "bg-primary" : "bg-border"}`} />
+                )}
+              </div>
+            );
+          })}
+        </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-3">
+        {/* ─── Step 1: Photos ───────────────────────────────────────── */}
+        {step === 1 && (
+          <div className="bg-card border border-card-border rounded-2xl p-5 space-y-4">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">Add Photos</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">Add up to {MAX_IMAGES} photos. At least 1 is required. Tap ★ to set cover.</p>
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {files.map((f, i) => (
                 <div key={i} className="relative aspect-square rounded-xl overflow-hidden bg-muted border-2 border-transparent group">
                   <img src={f.preview} alt="" className="w-full h-full object-cover" />
@@ -203,36 +246,24 @@ export default function AddListingPage() {
                       <span className="text-xs text-destructive font-medium text-center px-1">Failed</span>
                     </div>
                   )}
-                  {/* Cover badge */}
                   {i === coverId && (
                     <div className="absolute bottom-1 left-1 bg-primary text-white text-xs px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
                       <Star className="w-2.5 h-2.5 fill-white" />
                       Cover
                     </div>
                   )}
-                  {/* Actions */}
                   <div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     {i !== coverId && (
-                      <button
-                        type="button"
-                        onClick={() => setCoverId(i)}
-                        className="w-6 h-6 bg-primary rounded-full flex items-center justify-center"
-                        title="Set as cover"
-                      >
+                      <button type="button" onClick={() => setCoverId(i)} className="w-6 h-6 bg-primary rounded-full flex items-center justify-center" title="Set as cover">
                         <Star className="w-3 h-3 text-white" />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => removeFile(i)}
-                      className="w-6 h-6 bg-black/60 rounded-full flex items-center justify-center"
-                    >
+                    <button type="button" onClick={() => removeFile(i)} className="w-6 h-6 bg-black/60 rounded-full flex items-center justify-center">
                       <X className="w-3 h-3 text-white" />
                     </button>
                   </div>
                 </div>
               ))}
-
               {files.length < MAX_IMAGES && (
                 <button
                   type="button"
@@ -245,22 +276,18 @@ export default function AddListingPage() {
               )}
             </div>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={(e) => handleFiles(e.target.files)}
-            />
+            <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => handleFiles(e.target.files)} />
+
             {files.length === 0 && (
-              <p className="text-xs text-destructive">At least 1 photo is required</p>
+              <p className="text-xs text-destructive">At least 1 photo is required to continue</p>
             )}
           </div>
+        )}
 
-          {/* Details */}
+        {/* ─── Step 2: Details ──────────────────────────────────────── */}
+        {step === 2 && (
           <div className="bg-card border border-card-border rounded-2xl p-5 space-y-4">
-            <h2 className="text-sm font-semibold text-foreground">Item Details</h2>
+            <h2 className="text-base font-semibold text-foreground">Item Details</h2>
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Title <span className="text-destructive">*</span></label>
@@ -269,6 +296,7 @@ export default function AddListingPage() {
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Sony A7III Camera Kit"
                 maxLength={80}
+                autoFocus
                 className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
               />
               <p className="text-xs text-muted-foreground mt-1 text-right">{title.length}/80</p>
@@ -299,9 +327,7 @@ export default function AddListingPage() {
                   <optgroup key={c.slug} label={c.label}>
                     <option value={c.slug}>{c.label}</option>
                     {ALL_CATEGORIES.filter((sub) => sub.parent === c.slug).map((sub) => (
-                      <option key={sub.slug} value={sub.slug}>
-                        {"\u00A0\u00A0"}{sub.label}
-                      </option>
+                      <option key={sub.slug} value={sub.slug}>{"\u00A0\u00A0"}{sub.label}</option>
                     ))}
                   </optgroup>
                 ))}
@@ -318,72 +344,109 @@ export default function AddListingPage() {
               />
             </div>
           </div>
+        )}
 
-          {/* Pricing */}
-          <div className="bg-card border border-card-border rounded-2xl p-5 space-y-4">
-            <h2 className="text-sm font-semibold text-foreground">Pricing</h2>
+        {/* ─── Step 3: Pricing ──────────────────────────────────────── */}
+        {step === 3 && (
+          <div className="space-y-4">
+            <div className="bg-card border border-card-border rounded-2xl p-5 space-y-4">
+              <h2 className="text-base font-semibold text-foreground">Pricing</h2>
 
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Pricing Type</label>
-              <div className="grid grid-cols-3 gap-2">
-                {PRICING_TYPES.map((pt) => (
-                  <button
-                    key={pt.value}
-                    type="button"
-                    onClick={() => setPricingType(pt.value)}
-                    className={`py-2 px-3 rounded-lg border text-sm font-medium transition-all ${
-                      pricingType === pt.value
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "bg-background border-border hover:border-primary/50"
-                    }`}
-                  >
-                    {pt.label}
-                  </button>
-                ))}
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Pricing Type</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {PRICING_TYPES.map((pt) => (
+                    <button
+                      key={pt.value}
+                      type="button"
+                      onClick={() => setPricingType(pt.value)}
+                      className={`py-2 px-3 rounded-lg border text-sm font-medium transition-all ${
+                        pricingType === pt.value
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background border-border hover:border-primary/50"
+                      }`}
+                    >
+                      {pt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                  Price per {PRICING_TYPES.find((p) => p.value === pricingType)?.unit} <span className="text-destructive">*</span>
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium">$</span>
+                  <input
+                    type="number"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    placeholder="0.00"
+                    min="1"
+                    step="0.01"
+                    autoFocus
+                    className="w-full text-sm pl-7 pr-4 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                  />
+                </div>
               </div>
             </div>
 
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                Price per {PRICING_TYPES.find((p) => p.value === pricingType)?.unit} <span className="text-destructive">*</span>
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium">$</span>
-                <input
-                  type="number"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  placeholder="0.00"
-                  min="1"
-                  step="0.01"
-                  className="w-full text-sm pl-7 pr-4 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                />
+            {/* Review summary */}
+            <div className="bg-card border border-card-border rounded-2xl p-5 space-y-2">
+              <h2 className="text-base font-semibold text-foreground mb-3">Review & Publish</h2>
+              <div className="flex gap-3 items-center">
+                <div className="w-12 h-12 rounded-xl bg-muted overflow-hidden flex-shrink-0">
+                  {files[0] && <img src={files[0].preview} alt="" className="w-full h-full object-cover" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-foreground line-clamp-1">{title || "—"}</p>
+                  <p className="text-xs text-muted-foreground">{location || "—"} · {ALL_CATEGORIES.find((c) => c.slug === category)?.label ?? "—"}</p>
+                  <p className="text-xs font-medium text-primary mt-0.5">
+                    ${price || "0"}/{PRICING_TYPES.find((p) => p.value === pricingType)?.unit ?? "day"}
+                  </p>
+                </div>
+                <div className="text-xs text-muted-foreground">{files.length} photo{files.length !== 1 ? "s" : ""}</div>
               </div>
             </div>
+
+            {error && (
+              <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-xl px-4 py-3">
+                {error}
+              </div>
+            )}
           </div>
+        )}
 
-          {error && (
-            <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-xl px-4 py-3">
-              {error}
-            </div>
+        {/* Navigation buttons */}
+        <div className="flex justify-between mt-6 gap-3">
+          {step > 1 ? (
+            <Button type="button" variant="outline" onClick={() => setStep((s) => s - 1)} className="gap-1.5">
+              <ChevronLeft className="w-4 h-4" />
+              Back
+            </Button>
+          ) : (
+            <div />
           )}
 
-          <Button
-            type="submit"
-            className="w-full"
-            size="lg"
-            disabled={!isValid || submitting}
-          >
-            {submitting ? (
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                Uploading & Creating…
-              </div>
-            ) : (
-              "Publish Listing"
-            )}
-          </Button>
-        </form>
+          {step < TOTAL_STEPS ? (
+            <Button type="button" onClick={() => setStep((s) => s + 1)} disabled={!canNext} className="gap-1.5">
+              Continue
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          ) : (
+            <Button type="button" onClick={handleSubmit} disabled={!canNext || submitting} size="lg" className="gap-2">
+              {submitting ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                  Publishing…
+                </>
+              ) : (
+                "Publish Listing"
+              )}
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );
