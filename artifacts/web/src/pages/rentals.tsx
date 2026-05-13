@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { apiUrl } from "@/lib/api";
+import { supabase } from "@/lib/supabase";
 
 interface ApiBooking {
   id: string;
@@ -50,7 +51,13 @@ export default function RentalsPage() {
   useEffect(() => {
     if (!user) return;
     setLoadingApi(true);
-    fetch(apiUrl(`/bookings?renterId=${user.id}`))
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      const headers: Record<string, string> = {};
+      if (session?.access_token) {
+        headers["Authorization"] = `Bearer ${session.access_token}`;
+      }
+      return fetch(apiUrl(`/bookings?renterId=${user.id}`), { headers });
+    })
       .then((r) => r.json())
       .then((data) => {
         if (data?.bookings && Array.isArray(data.bookings)) {

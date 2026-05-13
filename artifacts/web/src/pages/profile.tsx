@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation, Link } from "wouter";
-import { Edit2, Check, Trash2, LogOut, Package, Star, Grid } from "lucide-react";
+import { Edit2, Check, Trash2, LogOut, Package, Star, Grid, Pencil } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useListings } from "@/context/ListingsContext";
 import { Navbar } from "@/components/Navbar";
@@ -221,26 +221,36 @@ export default function ProfilePage() {
                       </span>
                     </p>
                   </div>
-                  {deleteConfirmId === listing.id ? (
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground">Delete?</span>
-                      <button onClick={() => setDeleteConfirmId(null)} className="text-xs text-muted-foreground hover:text-foreground">No</button>
-                      <button
-                        onClick={() => handleDelete(listing.id)}
-                        disabled={deleting === listing.id}
-                        className="text-xs text-destructive hover:underline font-medium"
-                      >
-                        {deleting === listing.id ? "…" : "Yes"}
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setDeleteConfirmId(listing.id)}
-                      className="text-muted-foreground hover:text-destructive transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {deleteConfirmId === listing.id ? (
+                      <>
+                        <span className="text-xs text-muted-foreground">Delete?</span>
+                        <button onClick={() => setDeleteConfirmId(null)} className="text-xs text-muted-foreground hover:text-foreground">No</button>
+                        <button
+                          onClick={() => handleDelete(listing.id)}
+                          disabled={deleting === listing.id}
+                          className="text-xs text-destructive hover:underline font-medium"
+                        >
+                          {deleting === listing.id ? "…" : "Yes"}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <Link href={`/listing/${listing.id}`}>
+                          <button className="text-muted-foreground hover:text-primary transition-colors" title="Edit listing">
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        </Link>
+                        <button
+                          onClick={() => setDeleteConfirmId(listing.id)}
+                          className="text-muted-foreground hover:text-destructive transition-colors"
+                          title="Delete listing"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

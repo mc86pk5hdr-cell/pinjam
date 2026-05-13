@@ -20,16 +20,34 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     const target = getRedirectTarget();
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    async function finish() {
+      const { data: { session } } = await supabase.auth.getSession();
       if (session) {
         navigate(target);
-      } else {
-        supabase.auth
-          .exchangeCodeForSession(window.location.href)
-          .then(() => navigate(target))
-          .catch(() => navigate("/auth/login"));
+        return;
       }
-    });
+
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get("code");
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        navigate(error ? "/auth/login" : target);
+        return;
+      }
+
+      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      const accessToken = hash.get("access_token");
+      const refreshToken = hash.get("refresh_token");
+      if (accessToken && refreshToken) {
+        const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+        navigate(error ? "/auth/login" : target);
+        return;
+      }
+
+      navigate("/auth/login");
+    }
+
+    finish();
   }, [navigate]);
 
   return (

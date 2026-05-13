@@ -1,5 +1,5 @@
-import { Link, useLocation, useSearch } from "wouter";
-import { Search, Heart, Package, MessageCircle, User, Plus, X } from "lucide-react";
+import { Link, useLocation } from "wouter";
+import { Search, Heart, Package, MessageCircle, User, Plus, X, Compass } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -96,6 +96,7 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
 
         {/* Nav links */}
         <nav className="hidden md:flex items-center gap-1">
+          {navLink("/", <Compass className="w-4 h-4" />, "Explore")}
           {navLink("/saved", <Heart className="w-4 h-4" />, "Saved")}
           {navLink("/rentals", <Package className="w-4 h-4" />, "Rentals")}
           {navLink("/messages", <MessageCircle className="w-4 h-4" />, "Messages")}

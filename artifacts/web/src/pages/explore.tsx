@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { Link } from "wouter";
+import { useMemo, useEffect } from "react";
+import { Link, useLocation } from "wouter";
 import { Plus } from "lucide-react";
 import { EXPLORE_CATEGORIES, getCategoryDef } from "@workspace/shared";
 import { useListings } from "@/context/ListingsContext";
@@ -7,10 +7,29 @@ import { Navbar } from "@/components/Navbar";
 import { ListingCard } from "@/components/ListingCard";
 import { Button } from "@/components/ui/button";
 
+function getSearchParams() {
+  return new URLSearchParams(window.location.search);
+}
+
 export default function ExplorePage() {
   const { listings } = useListings();
-  const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [, navigate] = useLocation();
+
+  const params = getSearchParams();
+  const search = params.get("q") ?? "";
+  const selectedCategory = params.get("cat") ?? null;
+
+  function setSearch(q: string) {
+    const p = getSearchParams();
+    if (q) p.set("q", q); else p.delete("q");
+    navigate(`/?${p.toString()}`, { replace: true });
+  }
+
+  function setSelectedCategory(cat: string | null) {
+    const p = getSearchParams();
+    if (cat) p.set("cat", cat); else p.delete("cat");
+    navigate(`/?${p.toString()}`, { replace: true });
+  }
 
   const filtered = useMemo(() => {
     return listings.filter((l) => {
