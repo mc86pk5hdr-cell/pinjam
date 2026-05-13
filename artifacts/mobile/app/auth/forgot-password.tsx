@@ -18,6 +18,15 @@ import Colors from "@/constants/colors";
 import { supabase } from "@/lib/supabase";
 
 const C = Colors.light;
+
+function getResetRedirectUrl(): string {
+  const domain = process.env.EXPO_PUBLIC_DOMAIN;
+  if (domain) {
+    return `https://${domain}/mobile/auth/reset-password`;
+  }
+  return Linking.createURL("auth/reset-password");
+}
+
 const COOLDOWN = 30;
 
 export default function ForgotPasswordScreen() {
@@ -60,7 +69,7 @@ export default function ForgotPasswordScreen() {
     try {
       const { error: supaErr } = await supabase.auth.resetPasswordForEmail(
         email.trim().toLowerCase(),
-        { redirectTo: Linking.createURL("auth/reset-password") }
+        { redirectTo: getResetRedirectUrl() }
       );
       if (supaErr) throw supaErr;
       setSent(true);
@@ -79,7 +88,7 @@ export default function ForgotPasswordScreen() {
     try {
       const { error: supaErr } = await supabase.auth.resetPasswordForEmail(
         email.trim().toLowerCase(),
-        { redirectTo: Linking.createURL("auth/reset-password") }
+        { redirectTo: getResetRedirectUrl() }
       );
       if (supaErr) throw supaErr;
       startCountdown();
