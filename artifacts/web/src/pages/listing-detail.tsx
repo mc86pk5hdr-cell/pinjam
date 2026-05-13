@@ -43,13 +43,13 @@ export default function ListingDetailPage() {
     } else {
       fetch(apiUrl(`/listings/${listing.id}/images`))
         .then((r) => r.json())
-        .then((data) => { if (Array.isArray(data)) setImages(data); })
+        .then((data) => { if (data?.images && Array.isArray(data.images)) setImages(data.images); })
         .catch(() => {});
     }
 
     fetch(apiUrl(`/reviews?listingId=${listing.id}`))
       .then((r) => r.json())
-      .then((data) => { if (Array.isArray(data)) setReviews(data); })
+      .then((data) => { if (data?.reviews && Array.isArray(data.reviews)) setReviews(data.reviews); })
       .catch(() => {});
   }, [listing]);
 
@@ -81,22 +81,27 @@ export default function ListingDetailPage() {
     setBooking("loading");
     setBookingError("");
     try {
+      const unitDays =
+        listing.rentalPricingType === "weekly" ? 7 :
+        listing.rentalPricingType === "monthly" ? 30 : 1;
+      const days = duration * unitDays;
+      const pricePerDay = totalPrice / days;
+      const startDate = new Date(Date.now() + 86400000);
+      const endDate = new Date(startDate.getTime() + days * 86400000);
       const res = await fetch(apiUrl("/bookings"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           listingId: listing.id,
+          listingTitle: listing.title,
           renterId: user.id,
-          renterName: profile?.full_name ?? user.email,
           ownerId: listing.ownerId,
-          ownerName: listing.ownerName,
-          startDate: Date.now(),
-          endDate: Date.now() + duration * (
-            listing.rentalPricingType === "daily" ? 86400000 :
-            listing.rentalPricingType === "weekly" ? 604800000 : 2592000000
-          ),
-          totalPrice,
-          status: "active",
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString(),
+          days,
+          pricePerDay,
+          totalAmount: totalPrice,
+          currency: "USD",
         }),
       });
       if (!res.ok) throw new Error("Booking failed");

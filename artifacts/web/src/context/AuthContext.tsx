@@ -25,6 +25,8 @@ interface AuthContextType {
   loading: boolean;
   signUp: (email: string, password: string, fullName: string) => Promise<{ needsEmailConfirmation: boolean }>;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithMagicLink: (email: string, redirectPath?: string) => Promise<void>;
+  signInWithGoogle: (redirectPath?: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -120,6 +122,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) throw error;
   };
 
+  const signInWithMagicLink = async (email: string, redirectPath?: string) => {
+    const base = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
+    const next = redirectPath ? `?next=${encodeURIComponent(redirectPath)}` : "";
+    const emailRedirectTo = `${base}/auth/callback${next}`;
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo } });
+    if (error) throw error;
+  };
+
+  const signInWithGoogle = async (redirectPath?: string) => {
+    if (redirectPath) {
+      sessionStorage.setItem("pinjam_auth_next", redirectPath);
+    }
+    const base = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
+    const redirectTo = `${base}/auth/callback`;
+    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
+    if (error) throw error;
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
     setProfile(null);
@@ -141,7 +161,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ session, user, profile, loading, signUp, signIn, signOut, updateProfile, refreshProfile }}
+      value={{ session, user, profile, loading, signUp, signIn, signInWithMagicLink, signInWithGoogle, signOut, updateProfile, refreshProfile }}
     >
       {children}
     </AuthContext.Provider>

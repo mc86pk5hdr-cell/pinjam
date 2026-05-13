@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/context/AuthContext";
 import { ListingsProvider } from "@/context/ListingsContext";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
 import NotFound from "@/pages/not-found";
 
 import ExplorePage from "@/pages/explore";
@@ -25,11 +26,21 @@ function Router() {
       <Route path="/listing/:id" component={ListingDetailPage} />
       <Route path="/auth/login" component={LoginPage} />
       <Route path="/auth/callback" component={AuthCallbackPage} />
-      <Route path="/saved" component={SavedPage} />
-      <Route path="/rentals" component={RentalsPage} />
-      <Route path="/messages" component={MessagesPage} />
-      <Route path="/profile" component={ProfilePage} />
-      <Route path="/add-listing" component={AddListingPage} />
+      <Route path="/saved">
+        <ProtectedRoute><SavedPage /></ProtectedRoute>
+      </Route>
+      <Route path="/rentals">
+        <ProtectedRoute><RentalsPage /></ProtectedRoute>
+      </Route>
+      <Route path="/messages">
+        <ProtectedRoute><MessagesPage /></ProtectedRoute>
+      </Route>
+      <Route path="/profile">
+        <ProtectedRoute><ProfilePage /></ProtectedRoute>
+      </Route>
+      <Route path="/add-listing">
+        <ProtectedRoute><AddListingPage /></ProtectedRoute>
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );

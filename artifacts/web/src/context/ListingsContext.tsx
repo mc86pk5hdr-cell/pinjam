@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { RentalPricingType } from "@workspace/shared";
 import { normalizeCategorySlug } from "@workspace/shared";
 import { apiUrl } from "@/lib/api";
@@ -239,9 +239,13 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
     return [];
   });
 
+  const savedKey = `${STORAGE_KEY_SAVED}_${currentUserId}`;
+  const savedKeyRef = useRef(savedKey);
+  savedKeyRef.current = savedKey;
+
   const [savedIds, setSavedIds] = useState<string[]>(() => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY_SAVED);
+      const stored = localStorage.getItem(`${STORAGE_KEY_SAVED}_${user?.id ?? CURRENT_USER_ID}`);
       if (stored) return JSON.parse(stored);
     } catch {}
     return [];
@@ -256,8 +260,13 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
   }, [myRentals]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_SAVED, JSON.stringify(savedIds));
-  }, [savedIds]);
+    try {
+      const stored = localStorage.getItem(savedKeyRef.current);
+      setSavedIds(stored ? JSON.parse(stored) : []);
+    } catch {
+      setSavedIds([]);
+    }
+  }, [currentUserId]);
 
   const myListings = listings.filter((l) => l.ownerId === currentUserId);
 
@@ -303,7 +312,11 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleSaved = useCallback((id: string) => {
-    setSavedIds((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
+    setSavedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id];
+      localStorage.setItem(savedKeyRef.current, JSON.stringify(next));
+      return next;
+    });
   }, []);
 
   const isSaved = useCallback((id: string) => savedIds.includes(id), [savedIds]);

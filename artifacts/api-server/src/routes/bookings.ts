@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db, bookingsTable } from "@workspace/db";
 import { z } from "zod";
 
@@ -20,6 +20,24 @@ const CreateBookingBody = z.object({
   pricePerDay: z.number().positive(),
   totalAmount: z.number().positive(),
   currency: z.string().default("USD"),
+});
+
+router.get("/bookings", async (req, res): Promise<void> => {
+  const renterId =
+    typeof req.query.renterId === "string" ? req.query.renterId : null;
+
+  if (!renterId) {
+    res.status(400).json({ error: "renterId query parameter is required" });
+    return;
+  }
+
+  const bookings = await db
+    .select()
+    .from(bookingsTable)
+    .where(eq(bookingsTable.renterId, renterId))
+    .orderBy(desc(bookingsTable.createdAt));
+
+  res.json({ bookings });
 });
 
 router.post("/bookings", async (req, res): Promise<void> => {
