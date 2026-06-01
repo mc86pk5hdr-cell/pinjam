@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CategoryChip } from "@/components/CategoryChip";
 import { ListingCard } from "@/components/ListingCard";
+import { ProfileCompletionBanner } from "@/components/ProfileCompletionBanner";
 import Colors from "@/constants/colors";
 import { EXPLORE_CATEGORIES, getCategoryDef } from "@/constants/categories";
 import { useRentals } from "@/context/RentalsContext";
@@ -107,6 +108,8 @@ export default function ExploreScreen() {
           <Ionicons name="add" size={22} color="#fff" />
         </Pressable>
       </View>
+
+      <ProfileCompletionBanner />
 
       <View style={styles.searchBar}>
         <Ionicons name="search" size={18} color={C.textTertiary} />

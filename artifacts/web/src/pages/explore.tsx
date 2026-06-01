@@ -6,6 +6,7 @@ import { useListings } from "@/context/ListingsContext";
 import { Navbar } from "@/components/Navbar";
 import { ListingCard } from "@/components/ListingCard";
 import { Button } from "@/components/ui/button";
+import { ProfileCompletionBanner } from "@/components/ProfileCompletionBanner";
 
 function getSearchParams() {
   return new URLSearchParams(window.location.search);
@@ -51,6 +52,8 @@ export default function ExplorePage() {
       <Navbar onSearch={setSearch} searchValue={search} />
 
       <div className="max-w-7xl mx-auto px-4 py-6">
+        <ProfileCompletionBanner />
+
         {/* Hero header */}
         <div className="mb-6 flex items-end justify-between">
           <div>
