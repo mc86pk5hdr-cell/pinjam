@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, bookingsTable } from "@workspace/db";
 import { z } from "zod";
+import { fetchProfileCompleteness } from "../lib/profileCheck";
 
 const router: IRouter = Router();
 
@@ -74,6 +75,16 @@ router.post("/bookings", async (req, res): Promise<void> => {
   const authedUserId = await getAuthedUserId(req.headers.authorization);
   if (!authedUserId || authedUserId !== parsed.data.renterId) {
     res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
+  const token = req.headers.authorization!.slice(7);
+  const profileCheck = await fetchProfileCompleteness(authedUserId, token);
+  if (!profileCheck.complete) {
+    res.status(400).json({
+      error: "Your profile is incomplete. Please fill in all required fields before booking.",
+      missingFields: profileCheck.missing,
+    });
     return;
   }
 

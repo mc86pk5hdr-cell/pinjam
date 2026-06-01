@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { and, eq, asc, ilike, or } from "drizzle-orm";
 import { db, listingImagesTable, listingsTable } from "@workspace/db";
 import { z } from "zod";
+import { fetchProfileCompleteness } from "../lib/profileCheck";
 
 const router: IRouter = Router();
 
@@ -129,6 +130,16 @@ router.post("/listings", async (req, res): Promise<void> => {
   const authedUserId = await getAuthedUserId(req.headers.authorization);
   if (!authedUserId) {
     res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const token = req.headers.authorization!.slice(7);
+  const profileCheck = await fetchProfileCompleteness(authedUserId, token);
+  if (!profileCheck.complete) {
+    res.status(400).json({
+      error: "Your profile is incomplete. Please fill in all required fields before creating a listing.",
+      missingFields: profileCheck.missing,
+    });
     return;
   }
 
