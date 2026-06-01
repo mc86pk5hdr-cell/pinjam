@@ -14,6 +14,8 @@ import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { apiUrl, imageUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
+import { CompleteProfileModal } from "@/components/CompleteProfileModal";
+import { isProfileComplete, missingProfileFields } from "@/lib/profileUtils";
 
 interface Review {
   id: string;
@@ -36,6 +38,8 @@ export default function ListingDetailPage() {
   const [duration, setDuration] = useState(1);
   const [booking, setBooking] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [bookingError, setBookingError] = useState("");
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [missingFields, setMissingFields] = useState<string[]>([]);
 
   useEffect(() => {
     if (!listing) return;
@@ -79,6 +83,11 @@ export default function ListingDetailPage() {
 
   const handleRent = async () => {
     if (!user) { navigate(`/auth/login?redirect=/listing/${listing.id}`); return; }
+    if (!isProfileComplete(profile)) {
+      setMissingFields(missingProfileFields(profile));
+      setShowProfileModal(true);
+      return;
+    }
     setBooking("loading");
     setBookingError("");
     try {
@@ -138,6 +147,11 @@ export default function ListingDetailPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <CompleteProfileModal
+        open={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        missing={missingFields}
+      />
       <Navbar />
       <div className="max-w-5xl mx-auto px-4 py-6">
         <button onClick={() => navigate("/")} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors">

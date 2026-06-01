@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -22,14 +22,28 @@ import {
   type RentalPricingType,
 } from "@/constants/pricing";
 import { useRentals } from "@/context/RentalsContext";
+import { useAuth } from "@/context/AuthContext";
 import { saveListingImages } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
+import { CompleteProfileModal } from "@/components/CompleteProfileModal";
+import { isProfileComplete, missingProfileFields } from "@/lib/profileUtils";
 
 const C = Colors.light;
 
 export default function AddListingScreen() {
   const insets = useSafeAreaInsets();
   const { addListing } = useRentals();
+  const { profile } = useAuth();
+
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [missingFields, setMissingFields] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!isProfileComplete(profile)) {
+      setMissingFields(missingProfileFields(profile));
+      setShowProfileModal(true);
+    }
+  }, [profile]);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -122,15 +136,21 @@ export default function AddListingScreen() {
   };
 
   return (
-    <KeyboardAwareScrollView
-      style={styles.container}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: insets.bottom + 32 },
-      ]}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      bottomOffset={16}
+    <>
+      <CompleteProfileModal
+        visible={showProfileModal}
+        onClose={() => { setShowProfileModal(false); router.back(); }}
+        missing={missingFields}
+      />
+      <KeyboardAwareScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 32 },
+        ]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        bottomOffset={16}
     >
       {/* Photos */}
       <View style={styles.section}>
@@ -284,7 +304,8 @@ export default function AddListingScreen() {
             : "List Item"}
         </Text>
       </Pressable>
-    </KeyboardAwareScrollView>
+      </KeyboardAwareScrollView>
+    </>
   );
 }
 

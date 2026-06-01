@@ -16,6 +16,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ReviewsSection } from "@/components/ReviewsSection";
+import { CompleteProfileModal } from "@/components/CompleteProfileModal";
+import { isProfileComplete, missingProfileFields } from "@/lib/profileUtils";
 import Colors from "@/constants/colors";
 import { getCategoryIcon, getCategoryLabel } from "@/constants/categories";
 import {
@@ -54,6 +56,8 @@ export default function ListingDetailScreen() {
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [missingFields, setMissingFields] = useState<string[]>([]);
   const screenWidth = Dimensions.get("window").width;
 
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
@@ -123,6 +127,11 @@ export default function ListingDetailScreen() {
   };
 
   const handleRent = async () => {
+    if (!isProfileComplete(profile)) {
+      setMissingFields(missingProfileFields(profile));
+      setShowProfileModal(true);
+      return;
+    }
     setRentError(null);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setRenting(true);
@@ -175,6 +184,11 @@ export default function ListingDetailScreen() {
 
   return (
     <View style={styles.container}>
+      <CompleteProfileModal
+        visible={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        missing={missingFields}
+      />
       {/* Hero — real images or category icon fallback */}
       {sortedImages.length > 0 ? (
         <View style={styles.hero}>

@@ -3,6 +3,8 @@ import { Search, Heart, Package, MessageCircle, User, Plus, X, Compass } from "l
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
+import { CompleteProfileModal } from "@/components/CompleteProfileModal";
+import { isProfileComplete, missingProfileFields } from "@/lib/profileUtils";
 
 interface NavbarProps {
   onSearch?: (q: string) => void;
@@ -15,6 +17,8 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const [localSearch, setLocalSearch] = useState(searchValue);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [missingFields, setMissingFields] = useState<string[]>([]);
 
   useEffect(() => {
     setLocalSearch(searchValue);
@@ -103,12 +107,22 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
         </nav>
 
         {/* Add listing */}
-        <Link href="/add-listing">
-          <Button size="sm" className="hidden md:flex gap-1.5">
-            <Plus className="w-4 h-4" />
-            List Item
-          </Button>
-        </Link>
+        <Button
+          size="sm"
+          className="hidden md:flex gap-1.5"
+          onClick={() => {
+            if (!user) { navigate("/auth/login"); return; }
+            if (!isProfileComplete(profile)) {
+              setMissingFields(missingProfileFields(profile));
+              setShowProfileModal(true);
+              return;
+            }
+            navigate("/add-listing");
+          }}
+        >
+          <Plus className="w-4 h-4" />
+          List Item
+        </Button>
 
         {/* Auth */}
         {user ? (
@@ -134,11 +148,20 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
                     My Profile
                   </button>
                 </Link>
-                <Link href="/add-listing">
-                  <button onClick={() => setMenuOpen(false)} className="w-full text-left px-3 py-2 text-sm hover:bg-muted transition">
-                    List an Item
-                  </button>
-                </Link>
+                <button
+                  onClick={() => {
+                    setMenuOpen(false);
+                    if (!isProfileComplete(profile)) {
+                      setMissingFields(missingProfileFields(profile));
+                      setShowProfileModal(true);
+                      return;
+                    }
+                    navigate("/add-listing");
+                  }}
+                  className="w-full text-left px-3 py-2 text-sm hover:bg-muted transition"
+                >
+                  List an Item
+                </button>
                 <hr className="my-1 border-border" />
                 <button
                   onClick={() => { signOut(); setMenuOpen(false); }}
@@ -158,6 +181,11 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
           </Link>
         )}
       </div>
+      <CompleteProfileModal
+        open={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        missing={missingFields}
+      />
     </header>
   );
 }

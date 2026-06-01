@@ -15,6 +15,11 @@ export interface Profile {
   username: string | null;
   email: string | null;
   phone_number: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  postal_code: string | null;
+  country: string | null;
   profile_photo: string | null;
   bio: string | null;
   joined_date: string | null;

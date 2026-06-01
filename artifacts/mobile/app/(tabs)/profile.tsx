@@ -50,6 +50,11 @@ export default function ProfileScreen() {
   const [name, setName] = useState(profile?.full_name ?? "");
   const [phone, setPhone] = useState(profile?.phone_number ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
+  const [address, setAddress] = useState(profile?.address ?? "");
+  const [city, setCity] = useState(profile?.city ?? "");
+  const [stateField, setStateField] = useState(profile?.state ?? "");
+  const [postalCode, setPostalCode] = useState(profile?.postal_code ?? "");
+  const [country, setCountry] = useState(profile?.country ?? "");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -87,6 +92,11 @@ export default function ProfileScreen() {
         full_name: name.trim(),
         phone_number: phone.trim(),
         bio: bio.trim(),
+        address: address.trim(),
+        city: city.trim(),
+        state: stateField.trim(),
+        postal_code: postalCode.trim(),
+        country: country.trim(),
       });
       setEditing(false);
     } catch (err: any) {
@@ -242,6 +252,11 @@ export default function ProfileScreen() {
               setName(profile?.full_name ?? "");
               setPhone(profile?.phone_number ?? "");
               setBio(profile?.bio ?? "");
+              setAddress(profile?.address ?? "");
+              setCity(profile?.city ?? "");
+              setStateField(profile?.state ?? "");
+              setPostalCode(profile?.postal_code ?? "");
+              setCountry(profile?.country ?? "");
               setEditing(true);
             }
           }}
@@ -311,6 +326,47 @@ export default function ProfileScreen() {
             editing={editing}
             onChange={setPhone}
             keyboardType="phone-pad"
+          />
+          <View style={styles.divider} />
+          <InfoRow
+            icon="home-outline"
+            label="Street Address"
+            value={editing ? address : (profile?.address ?? "—")}
+            editing={editing}
+            onChange={setAddress}
+          />
+          <View style={styles.divider} />
+          <InfoRow
+            icon="business-outline"
+            label="City"
+            value={editing ? city : (profile?.city ?? "—")}
+            editing={editing}
+            onChange={setCity}
+          />
+          <View style={styles.divider} />
+          <InfoRow
+            icon="map-outline"
+            label="State / Province"
+            value={editing ? stateField : (profile?.state ?? "—")}
+            editing={editing}
+            onChange={setStateField}
+          />
+          <View style={styles.divider} />
+          <InfoRow
+            icon="mail-unread-outline"
+            label="Postal Code"
+            value={editing ? postalCode : (profile?.postal_code ?? "—")}
+            editing={editing}
+            onChange={setPostalCode}
+            keyboardType="default"
+          />
+          <View style={styles.divider} />
+          <InfoRow
+            icon="earth-outline"
+            label="Country"
+            value={editing ? country : (profile?.country ?? "—")}
+            editing={editing}
+            onChange={setCountry}
           />
           <View style={styles.divider} />
           <InfoRow
