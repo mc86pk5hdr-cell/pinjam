@@ -17,6 +17,11 @@ export default function ProfilePage() {
   const [name, setName] = useState(profile?.full_name ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
   const [phone, setPhone] = useState(profile?.phone_number ?? "");
+  const [address, setAddress] = useState(profile?.address ?? "");
+  const [city, setCity] = useState(profile?.city ?? "");
+  const [state, setState] = useState(profile?.state ?? "");
+  const [postalCode, setPostalCode] = useState(profile?.postal_code ?? "");
+  const [country, setCountry] = useState(profile?.country ?? "");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -42,7 +47,16 @@ export default function ProfilePage() {
     setSaveError("");
     setSaving(true);
     try {
-      await updateProfile({ full_name: name.trim(), bio: bio.trim(), phone_number: phone.trim() });
+      await updateProfile({
+        full_name: name.trim(),
+        bio: bio.trim(),
+        phone_number: phone.trim(),
+        address: address.trim(),
+        city: city.trim(),
+        state: state.trim(),
+        postal_code: postalCode.trim(),
+        country: country.trim(),
+      });
       setEditing(false);
     } catch (e: any) {
       setSaveError(e.message ?? "Could not save profile");
@@ -108,6 +122,55 @@ export default function ProfilePage() {
                     />
                   </div>
                   <div>
+                    <label className="text-xs text-muted-foreground font-medium mb-1 block">Street Address</label>
+                    <input
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="123 Main Street"
+                      className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-xs text-muted-foreground font-medium mb-1 block">City / Town</label>
+                      <input
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        placeholder="San Francisco"
+                        className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground font-medium mb-1 block">State / Province</label>
+                      <input
+                        value={state}
+                        onChange={(e) => setState(e.target.value)}
+                        placeholder="CA"
+                        className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-xs text-muted-foreground font-medium mb-1 block">Postal / ZIP Code</label>
+                      <input
+                        value={postalCode}
+                        onChange={(e) => setPostalCode(e.target.value)}
+                        placeholder="94102"
+                        className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground font-medium mb-1 block">Country</label>
+                      <input
+                        value={country}
+                        onChange={(e) => setCountry(e.target.value)}
+                        placeholder="United States"
+                        className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      />
+                    </div>
+                  </div>
+                  <div>
                     <label className="text-xs text-muted-foreground font-medium mb-1 block">Bio</label>
                     <textarea
                       value={bio}
@@ -142,6 +205,11 @@ export default function ProfilePage() {
                         setName(profile?.full_name ?? "");
                         setBio(profile?.bio ?? "");
                         setPhone(profile?.phone_number ?? "");
+                        setAddress(profile?.address ?? "");
+                        setCity(profile?.city ?? "");
+                        setState(profile?.state ?? "");
+                        setPostalCode(profile?.postal_code ?? "");
+                        setCountry(profile?.country ?? "");
                         setEditing(true);
                       }}
                       className="gap-1.5 flex-shrink-0"

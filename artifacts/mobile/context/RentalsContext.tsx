@@ -13,6 +13,7 @@ import {
 } from "@/constants/categories";
 import { migrateToSupportedPricingType } from "@/constants/pricing";
 import type { RentalPricingType } from "@/constants/pricing";
+import { supabase } from "@/lib/supabase";
 
 export type Category = string;
 
@@ -140,177 +141,36 @@ export const CATEGORY_COLORS: Record<string, string> = {
   "other": "#94A3B8",
 };
 
-function migrateListings(raw: Listing[]): Listing[] {
-  return raw.map((l) => {
-    const migrated: Listing = {
-      ...l,
-      category: normalizeCategorySlug(l.category),
-    };
-    if (!migrated.rentalPricingType || !migrated.rentalPrice) {
-      migrated.rentalPricingType = "daily";
-      migrated.rentalPrice = l.pricePerDay ?? l.rentalPrice ?? 0;
-    } else {
-      migrated.rentalPricingType = migrateToSupportedPricingType(migrated.rentalPricingType);
-    }
-    return migrated;
-  });
+interface ListingApiRow {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  subcategory?: string;
+  rentalPricingType: string;
+  rentalPrice: number | string;
+  location: string;
+  imageColor: string;
+  ownerId: string;
+  ownerName: string;
+  status: string;
+  rating: number | string;
+  reviewCount: number | string;
+  createdAt: number;
+  images?: ListingImage[];
 }
 
-const SEED_LISTINGS: Listing[] = [
-  {
-    id: "l1",
-    title: "Sony A7III Camera Kit",
-    description:
-      "Professional mirrorless camera with 28-70mm lens, 2 batteries, and charger. Perfect for events, travel, and portrait photography.",
-    category: "cameras-drones",
-    rentalPricingType: "daily",
-    rentalPrice: 85,
-    location: "San Francisco, CA",
-    imageColor: "#6366F1",
-    ownerId: "user_2",
-    ownerName: "Maria Chen",
-    status: "available",
-    createdAt: Date.now() - 86400000 * 30,
-    rating: 4.9,
-    reviewCount: 28,
-  },
-  {
-    id: "l2",
-    title: "DeWalt Power Tool Set",
-    description:
-      "Complete 20V MAX cordless combo kit: drill, circular saw, reciprocating saw, jig saw, and oscillating tool. All batteries included.",
-    category: "tools-equipment",
-    rentalPricingType: "daily",
-    rentalPrice: 45,
-    location: "Oakland, CA",
-    imageColor: "#F59E0B",
-    ownerId: "user_3",
-    ownerName: "James Park",
-    status: "available",
-    createdAt: Date.now() - 86400000 * 15,
-    rating: 4.7,
-    reviewCount: 14,
-  },
-  {
-    id: "l3",
-    title: "4-Person Camping Tent",
-    description:
-      "REI Passage 4 tent, perfect for car camping or backpacking. Includes rainfly and footprint. Easy 20-min setup.",
-    category: "outdoor-camping",
-    rentalPricingType: "weekly",
-    rentalPrice: 120,
-    location: "Berkeley, CA",
-    imageColor: "#10B981",
-    ownerId: "user_4",
-    ownerName: "Sam Rivera",
-    status: "available",
-    createdAt: Date.now() - 86400000 * 5,
-    rating: 4.8,
-    reviewCount: 42,
-  },
-  {
-    id: "l4",
-    title: "Tesla Model 3 (Long Range)",
-    description:
-      "2022 Tesla Model 3 Long Range. 358-mile range, autopilot, premium audio. Perfect for road trips and weekend getaways.",
-    category: "vehicles",
-    rentalPricingType: "daily",
-    rentalPrice: 120,
-    location: "San Jose, CA",
-    imageColor: "#3B82F6",
-    ownerId: "user_5",
-    ownerName: "Jordan Lee",
-    status: "available",
-    createdAt: Date.now() - 86400000 * 60,
-    rating: 5.0,
-    reviewCount: 37,
-  },
-  {
-    id: "l5",
-    title: "Mountain Bike (Trek Marlin 7)",
-    description:
-      "2023 Trek Marlin 7 hardtail mountain bike, size M/L. 29\" wheels, hydraulic disc brakes. Helmet included.",
-    category: "bicycles",
-    rentalPricingType: "daily",
-    rentalPrice: 35,
-    location: "Marin, CA",
-    imageColor: "#EF4444",
-    ownerId: "user_6",
-    ownerName: "Taylor Kim",
-    status: "available",
-    createdAt: Date.now() - 86400000 * 10,
-    rating: 4.6,
-    reviewCount: 19,
-  },
-  {
-    id: "l6",
-    title: "DJI Mini 3 Pro Drone",
-    description:
-      "4K/60fps drone with obstacle avoidance, 34-min flight time. Includes 2 batteries, ND filter set, and carry case.",
-    category: "cameras-drones",
-    rentalPricingType: "daily",
-    rentalPrice: 60,
-    location: "Palo Alto, CA",
-    imageColor: "#8B5CF6",
-    ownerId: "user_7",
-    ownerName: "Casey Wang",
-    status: "available",
-    createdAt: Date.now() - 86400000 * 8,
-    rating: 4.8,
-    reviewCount: 11,
-  },
-  {
-    id: "l7",
-    title: "Stand Up Paddleboard",
-    description:
-      "10'6\" all-around inflatable SUP. Includes pump, paddle, leash, and carry bag. Great for beginners and experts alike.",
-    category: "outdoor-camping",
-    rentalPricingType: "daily",
-    rentalPrice: 50,
-    location: "Santa Cruz, CA",
-    imageColor: "#0EA5E9",
-    ownerId: "user_8",
-    ownerName: "Morgan Davis",
-    status: "available",
-    createdAt: Date.now() - 86400000 * 20,
-    rating: 4.7,
-    reviewCount: 23,
-  },
-  {
-    id: "l8",
-    title: "Nikon 70-200mm f/2.8 Lens",
-    description:
-      "Professional telephoto zoom lens. Ideal for sports, wildlife, and portraits. Works with Nikon F-mount cameras.",
-    category: "photography-equipment",
-    rentalPricingType: "weekly",
-    rentalPrice: 200,
-    location: "San Francisco, CA",
-    imageColor: "#6366F1",
-    ownerId: CURRENT_USER_ID,
-    ownerName: "Alex Johnson",
-    status: "available",
-    createdAt: Date.now() - 86400000 * 45,
-    rating: 4.9,
-    reviewCount: 8,
-  },
-  {
-    id: "l9",
-    title: "Pressure Washer (3000 PSI)",
-    description:
-      "Electric pressure washer. Perfect for decks, driveways, fences, and cars. Includes multiple spray nozzles.",
-    category: "tools-equipment",
-    rentalPricingType: "daily",
-    rentalPrice: 40,
-    location: "Oakland, CA",
-    imageColor: "#F59E0B",
-    ownerId: CURRENT_USER_ID,
-    ownerName: "Alex Johnson",
-    status: "available",
-    createdAt: Date.now() - 86400000 * 25,
-    rating: 4.5,
-    reviewCount: 15,
-  },
-];
+function normalizeApiListing(raw: ListingApiRow): Listing {
+  return {
+    ...raw,
+    category: normalizeCategorySlug(raw.category),
+    rentalPricingType: migrateToSupportedPricingType(raw.rentalPricingType),
+    rentalPrice: Number(raw.rentalPrice),
+    rating: Number(raw.rating ?? 0),
+    reviewCount: Number(raw.reviewCount ?? 0),
+    images: raw.images ?? [],
+  } as Listing;
+}
 
 const SEED_RENTALS: Rental[] = [
   {
@@ -349,9 +209,10 @@ interface RentalsContextType {
   myRentals: Rental[];
   savedIds: string[];
   currentUser: User;
+  listingsLoading: boolean;
   addListing: (
     listing: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">
-  ) => string;
+  ) => Promise<string>;
   updateListing: (id: string, updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "location" | "status">>) => void;
   deleteListing: (id: string) => Promise<void>;
   addRental: (rental: Omit<Rental, "id" | "createdAt">) => void;
@@ -360,15 +221,24 @@ interface RentalsContextType {
   getSavedListings: () => Listing[];
   getListingById: (id: string) => Listing | undefined;
   updateUser: (updates: Partial<User>) => void;
+  refreshListings: () => Promise<void>;
 }
 
 const RentalsContext = createContext<RentalsContextType | undefined>(undefined);
+
+const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+
+async function getAccessToken(): Promise<string | null> {
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.access_token ?? null;
+}
 
 export function RentalsProvider({ children }: { children: React.ReactNode }) {
   const { user, profile } = useAuth();
   const currentUserId = user?.id ?? CURRENT_USER_ID;
 
-  const [listings, setListings] = useState<Listing[]>(SEED_LISTINGS);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [listingsLoading, setListingsLoading] = useState(true);
   const [myRentals, setMyRentals] = useState<Rental[]>(SEED_RENTALS);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [currentUser, setCurrentUser] = useState<User>(MOCK_USER);
@@ -377,18 +247,16 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const load = async () => {
       try {
-        const [storedListings, storedRentals, storedSaved, storedUser] =
-          await Promise.all([
-            AsyncStorage.getItem("rentit_listings"),
-            AsyncStorage.getItem("rentit_my_rentals"),
-            AsyncStorage.getItem("rentit_saved"),
-            AsyncStorage.getItem("rentit_user"),
-          ]);
-        if (storedListings) setListings(migrateListings(JSON.parse(storedListings)));
+        const [storedRentals, storedSaved, storedUser] = await Promise.all([
+          AsyncStorage.getItem("rentit_my_rentals"),
+          AsyncStorage.getItem("rentit_saved"),
+          AsyncStorage.getItem("rentit_user"),
+        ]);
         if (storedRentals) setMyRentals(JSON.parse(storedRentals));
         if (storedSaved) setSavedIds(JSON.parse(storedSaved));
         if (storedUser) setCurrentUser(JSON.parse(storedUser));
-      } catch (e) {
+      } catch {
+        // ignore storage errors
       } finally {
         setLoaded(true);
       }
@@ -396,10 +264,23 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
     load();
   }, []);
 
+  const fetchListings = useCallback(async () => {
+    setListingsLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/listings`);
+      if (!res.ok) throw new Error("Failed to fetch listings");
+      const data = await res.json();
+      setListings((data.listings ?? []).map(normalizeApiListing));
+    } catch (err) {
+      console.error("RentalsContext: failed to load listings", err);
+    } finally {
+      setListingsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    if (!loaded) return;
-    AsyncStorage.setItem("rentit_listings", JSON.stringify(listings));
-  }, [listings, loaded]);
+    fetchListings();
+  }, [fetchListings]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -419,21 +300,29 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
   const myListings = listings.filter((l) => l.ownerId === currentUserId);
 
   const addListing = useCallback(
-    (
+    async (
       data: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">
-    ): string => {
+    ): Promise<string> => {
+      const token = await getAccessToken();
       const ownerName = profile?.full_name ?? currentUser.name;
-      const newListing: Listing = {
-        ...data,
-        id: Date.now().toString(36) + Math.random().toString(36).substr(2, 6),
-        ownerId: currentUserId,
-        ownerName,
-        createdAt: Date.now(),
-        rating: 0,
-        reviewCount: 0,
-      };
-      setListings((prev) => [newListing, ...prev]);
-      return newListing.id;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      const res = await fetch(`${API_BASE}/api/listings`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ ...data, ownerName }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({})) as { error?: string };
+        throw new Error(err.error ?? "Failed to create listing");
+      }
+
+      const { listing } = await res.json() as { listing: ListingApiRow };
+      const normalized = normalizeApiListing(listing);
+      setListings((prev) => [normalized, ...prev]);
+      return normalized.id;
     },
     [currentUserId, profile?.full_name, currentUser.name]
   );
@@ -448,11 +337,13 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deleteListing = useCallback(async (id: string) => {
-    const base = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
-    try {
-      await fetch(`${base}/api/listings/${id}/images`, { method: "DELETE" });
-    } catch {
-      // best-effort
+    const token = await getAccessToken();
+    const headers: Record<string, string> = {};
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const res = await fetch(`${API_BASE}/api/listings/${id}`, { method: "DELETE", headers });
+    if (!res.ok && res.status !== 404) {
+      throw new Error("Failed to delete listing");
     }
     setListings((prev) => prev.filter((l) => l.id !== id));
   }, []);
@@ -502,6 +393,7 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
         myRentals,
         savedIds,
         currentUser,
+        listingsLoading,
         addListing,
         updateListing,
         deleteListing,
@@ -511,6 +403,7 @@ export function RentalsProvider({ children }: { children: React.ReactNode }) {
         getSavedListings,
         getListingById,
         updateUser,
+        refreshListings: fetchListings,
       }}
     >
       {children}

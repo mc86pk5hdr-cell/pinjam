@@ -115,14 +115,19 @@ export async function uploadImageToStorage(
 
 /**
  * Save image associations for a listing in the database.
+ * Requires a valid bearer token matching the listing owner.
  */
 export async function saveListingImages(
   listingId: string,
-  images: { objectPath: string; sortOrder: number; isCover: boolean }[]
+  images: { objectPath: string; sortOrder: number; isCover: boolean }[],
+  token: string | null
 ): Promise<void> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
   const res = await fetch(`${getBase()}/api/listings/${listingId}/images`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ images }),
   });
   if (!res.ok) {

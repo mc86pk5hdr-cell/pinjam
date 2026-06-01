@@ -23,6 +23,7 @@ import {
 } from "@/constants/pricing";
 import { useRentals } from "@/context/RentalsContext";
 import { saveListingImages } from "@/lib/storage";
+import { supabase } from "@/lib/supabase";
 
 const C = Colors.light;
 
@@ -97,7 +98,7 @@ export default function AddListingScreen() {
         isCover: img.isCover,
       }));
 
-      const listingId = addListing({
+      const listingId = await addListing({
         title: title.trim(),
         description: description.trim(),
         category: category!,
@@ -109,7 +110,8 @@ export default function AddListingScreen() {
         status: "available",
       });
 
-      await saveListingImages(listingId, listingImages).catch(() => {});
+      const { data: { session } } = await supabase.auth.getSession();
+      await saveListingImages(listingId, listingImages, session?.access_token ?? null).catch(() => {});
 
       router.back();
     } catch {

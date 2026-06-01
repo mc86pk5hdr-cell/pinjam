@@ -157,17 +157,20 @@ export default function AddListingPage() {
       }));
 
       const catDef = ALL_CATEGORIES.find((c) => c.slug === category);
-      const listingId = addListing({
-        title: title.trim(),
-        description: description.trim(),
-        category,
-        rentalPricingType: pricingType,
-        rentalPrice: parseFloat(price),
-        location: location.trim(),
-        imageColor: catDef?.color ?? "#6366F1",
-        images,
-        status: "available",
-      });
+      const listingId = await addListing(
+        {
+          title: title.trim(),
+          description: description.trim(),
+          category,
+          rentalPricingType: pricingType,
+          rentalPrice: parseFloat(price),
+          location: location.trim(),
+          imageColor: catDef?.color ?? "#6366F1",
+          images,
+          status: "available",
+        },
+        token
+      );
 
       try {
         const imgHeaders: Record<string, string> = { "Content-Type": "application/json" };

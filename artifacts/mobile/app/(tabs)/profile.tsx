@@ -349,8 +349,10 @@ export default function ProfileScreen() {
                         <Text style={styles.deleteCancelText}>No</Text>
                       </Pressable>
                       <Pressable
-                        onPress={() => {
-                          deleteListing(listing.id);
+                        onPress={async () => {
+                          try {
+                            await deleteListing(listing.id);
+                          } catch {}
                           setConfirmDeleteId(null);
                         }}
                         style={styles.deleteConfirmBtn}

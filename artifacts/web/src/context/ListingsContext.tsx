@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { normalizeCategorySlug, SEED_LISTINGS } from "@workspace/shared";
+import { normalizeCategorySlug } from "@workspace/shared";
 import type { Listing, Rental } from "@workspace/shared";
 import { apiUrl } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
 
 export type { Listing, Rental };
 
@@ -13,43 +14,70 @@ export interface ListingImage {
   sortOrder: number;
 }
 
-const CURRENT_USER_ID = "user_me";
+interface ListingApiRow {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  subcategory?: string;
+  rentalPricingType: string;
+  rentalPrice: number | string;
+  location: string;
+  imageColor: string;
+  ownerId: string;
+  ownerName: string;
+  status: string;
+  rating: number | string;
+  reviewCount: number | string;
+  createdAt: number;
+  images?: ListingImage[];
+}
+
+const STORAGE_KEY_RENTALS = "pinjam_web_rentals";
+const STORAGE_KEY_SAVED = "pinjam_web_saved";
 
 interface ListingsContextType {
   listings: Listing[];
   myListings: Listing[];
   myRentals: Rental[];
   savedIds: string[];
-  addListing: (listing: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">) => string;
-  updateListing: (id: string, updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "location" | "status">>) => void;
+  loading: boolean;
+  addListing: (
+    data: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">,
+    token?: string | null
+  ) => Promise<string>;
+  updateListing: (
+    id: string,
+    updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "location" | "status">>
+  ) => void;
   deleteListing: (id: string) => Promise<void>;
   addRental: (rental: Omit<Rental, "id" | "createdAt">) => void;
   toggleSaved: (id: string) => void;
   isSaved: (id: string) => boolean;
   getSavedListings: () => Listing[];
   getListingById: (id: string) => Listing | undefined;
+  refreshListings: () => Promise<void>;
 }
 
 const ListingsContext = createContext<ListingsContextType | undefined>(undefined);
 
-const STORAGE_KEY_LISTINGS = "pinjam_web_listings";
-const STORAGE_KEY_RENTALS = "pinjam_web_rentals";
-const STORAGE_KEY_SAVED = "pinjam_web_saved";
+function normalizeApiListing(raw: ListingApiRow): Listing {
+  return {
+    ...raw,
+    category: normalizeCategorySlug(raw.category),
+    rentalPrice: Number(raw.rentalPrice),
+    rating: Number(raw.rating ?? 0),
+    reviewCount: Number(raw.reviewCount ?? 0),
+    images: raw.images ?? [],
+  } as Listing;
+}
 
 export function ListingsProvider({ children }: { children: React.ReactNode }) {
   const { user, profile } = useAuth();
-  const currentUserId = user?.id ?? CURRENT_USER_ID;
+  const currentUserId = user?.id ?? "";
 
-  const [listings, setListings] = useState<Listing[]>(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY_LISTINGS);
-      if (stored) {
-        const parsed: Listing[] = JSON.parse(stored);
-        return parsed.map((l) => ({ ...l, category: normalizeCategorySlug(l.category) }));
-      }
-    } catch {}
-    return SEED_LISTINGS;
-  });
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const [myRentals, setMyRentals] = useState<Rental[]>(() => {
     try {
@@ -65,32 +93,28 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
 
   const [savedIds, setSavedIds] = useState<string[]>(() => {
     try {
-      const stored = localStorage.getItem(`${STORAGE_KEY_SAVED}_${user?.id ?? CURRENT_USER_ID}`);
+      const stored = localStorage.getItem(`${STORAGE_KEY_SAVED}_${user?.id ?? ""}`);
       if (stored) return JSON.parse(stored);
     } catch {}
     return [];
   });
 
-  useEffect(() => {
-    const toHydrate = listings.filter((l) => !l.images?.length);
-    if (toHydrate.length === 0) return;
-    toHydrate.forEach(async (l) => {
-      try {
-        const res = await fetch(apiUrl(`/listings/${l.id}/images`));
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data?.images?.length > 0) {
-          setListings((prev) =>
-            prev.map((p) => (p.id === l.id ? { ...p, images: data.images } : p))
-          );
-        }
-      } catch {}
-    });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const fetchListings = useCallback(async () => {
+    try {
+      const res = await fetch(apiUrl("/listings"));
+      if (!res.ok) throw new Error("Failed to fetch listings");
+      const data = await res.json();
+      setListings((data.listings ?? []).map(normalizeApiListing));
+    } catch (err) {
+      console.error("ListingsContext: failed to load listings", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_LISTINGS, JSON.stringify(listings));
-  }, [listings]);
+    fetchListings();
+  }, [fetchListings]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(myRentals));
@@ -108,34 +132,55 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
   const myListings = listings.filter((l) => l.ownerId === currentUserId);
 
   const addListing = useCallback(
-    (data: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">): string => {
-      const ownerName = profile?.full_name ?? "You";
-      const newListing: Listing = {
-        ...data,
-        id: Date.now().toString(36) + Math.random().toString(36).substring(2, 6),
-        ownerId: currentUserId,
-        ownerName,
-        createdAt: Date.now(),
-        rating: 0,
-        reviewCount: 0,
-      };
-      setListings((prev) => [newListing, ...prev]);
-      return newListing.id;
+    async (
+      data: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">,
+      token?: string | null
+    ): Promise<string> => {
+      const ownerName = profile?.full_name ?? user?.email ?? "You";
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      const res = await fetch(apiUrl("/listings"), {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          ...data,
+          ownerName,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? "Failed to create listing");
+      }
+
+      const { listing } = await res.json();
+      const normalized = normalizeApiListing(listing);
+      setListings((prev) => [normalized, ...prev]);
+      return normalized.id;
     },
-    [currentUserId, profile?.full_name]
+    [currentUserId, profile?.full_name, user?.email]
   );
 
   const updateListing = useCallback(
-    (id: string, updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "location" | "status">>) => {
+    (
+      id: string,
+      updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "location" | "status">>
+    ) => {
       setListings((prev) => prev.map((l) => (l.id === id ? { ...l, ...updates } : l)));
     },
     []
   );
 
   const deleteListing = useCallback(async (id: string) => {
-    try {
-      await fetch(apiUrl(`/listings/${id}/images`), { method: "DELETE" });
-    } catch {}
+    const { data: { session } } = await supabase.auth.getSession();
+    const headers: Record<string, string> = {};
+    if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
+
+    const res = await fetch(apiUrl(`/listings/${id}`), { method: "DELETE", headers });
+    if (!res.ok && res.status !== 404) {
+      throw new Error("Failed to delete listing");
+    }
     setListings((prev) => prev.filter((l) => l.id !== id));
   }, []);
 
@@ -159,6 +204,7 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
   const isSaved = useCallback((id: string) => savedIds.includes(id), [savedIds]);
   const getSavedListings = useCallback(() => listings.filter((l) => savedIds.includes(l.id)), [listings, savedIds]);
   const getListingById = useCallback((id: string) => listings.find((l) => l.id === id), [listings]);
+  const refreshListings = useCallback(() => fetchListings(), [fetchListings]);
 
   return (
     <ListingsContext.Provider
@@ -167,6 +213,7 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
         myListings,
         myRentals,
         savedIds,
+        loading,
         addListing,
         updateListing,
         deleteListing,
@@ -175,6 +222,7 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
         isSaved,
         getSavedListings,
         getListingById,
+        refreshListings,
       }}
     >
       {children}

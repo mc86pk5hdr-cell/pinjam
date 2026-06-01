@@ -11,6 +11,7 @@ import ExplorePage from "@/pages/explore";
 import ListingDetailPage from "@/pages/listing-detail";
 import LoginPage from "@/pages/auth/login";
 import AuthCallbackPage from "@/pages/auth/callback";
+import CompleteProfilePage from "@/pages/auth/complete-profile";
 import SavedPage from "@/pages/saved";
 import RentalsPage from "@/pages/rentals";
 import MessagesPage from "@/pages/messages";
@@ -27,6 +28,7 @@ function Router() {
       <Route path="/listing/:id" component={ListingDetailPage} />
       <Route path="/auth/login" component={LoginPage} />
       <Route path="/auth/callback" component={AuthCallbackPage} />
+      <Route path="/auth/complete-profile" component={CompleteProfilePage} />
       <Route path="/saved">
         <ProtectedRoute><SavedPage /></ProtectedRoute>
       </Route>

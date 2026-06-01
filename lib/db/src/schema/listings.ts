@@ -1,0 +1,27 @@
+import { boolean, numeric, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+
+export const listingsTable = pgTable("listings", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  category: text("category").notNull(),
+  subcategory: text("subcategory"),
+  rentalPricingType: text("rental_pricing_type").notNull().default("daily"),
+  rentalPrice: numeric("rental_price", { precision: 10, scale: 2 }).notNull(),
+  location: text("location").notNull(),
+  imageColor: text("image_color").notNull().default("#6366F1"),
+  ownerId: text("owner_id").notNull(),
+  ownerName: text("owner_name").notNull(),
+  status: text("status").notNull().default("available"),
+  rating: numeric("rating", { precision: 3, scale: 2 }).notNull().default("0"),
+  reviewCount: numeric("review_count", { precision: 10, scale: 0 }).notNull().default("0"),
+  isDeleted: boolean("is_deleted").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export type Listing = typeof listingsTable.$inferSelect;
+export type InsertListing = typeof listingsTable.$inferInsert;
