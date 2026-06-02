@@ -4,17 +4,32 @@ import { X, AlertCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { isProfileComplete, missingProfileFields } from "@/lib/profileUtils";
 
-const DISMISSED_KEY = "profile_completion_banner_dismissed";
+const DISMISSED_KEY_PREFIX = "profile_completion_banner_dismissed_";
 
 export function ProfileCompletionBanner() {
   const { user, profile } = useAuth();
+  const dismissedKey = user ? `${DISMISSED_KEY_PREFIX}${user.id}` : null;
+
   const [dismissed, setDismissed] = useState<boolean>(() => {
+    if (!dismissedKey) return false;
     try {
-      return localStorage.getItem(DISMISSED_KEY) === "true";
+      return localStorage.getItem(dismissedKey) === "true";
     } catch {
       return false;
     }
   });
+
+  useEffect(() => {
+    if (!dismissedKey) {
+      setDismissed(false);
+      return;
+    }
+    try {
+      setDismissed(localStorage.getItem(dismissedKey) === "true");
+    } catch {
+      setDismissed(false);
+    }
+  }, [dismissedKey]);
 
   if (!user || dismissed) return null;
   if (isProfileComplete(profile)) return null;
@@ -23,8 +38,9 @@ export function ProfileCompletionBanner() {
   if (missing.length === 0) return null;
 
   function handleDismiss() {
+    if (!dismissedKey) return;
     try {
-      localStorage.setItem(DISMISSED_KEY, "true");
+      localStorage.setItem(dismissedKey, "true");
     } catch {
       // ignore
     }

@@ -9,19 +9,27 @@ import { useAuth } from "@/context/AuthContext";
 import { isProfileComplete, missingProfileFields } from "@/lib/profileUtils";
 
 const C = Colors.light;
-const DISMISSED_KEY = "profile_completion_banner_dismissed";
+const DISMISSED_KEY_PREFIX = "profile_completion_banner_dismissed_";
 
 export function ProfileCompletionBanner() {
   const { user, profile } = useAuth();
+  const dismissedKey = user ? `${DISMISSED_KEY_PREFIX}${user.id}` : null;
+
   const [dismissed, setDismissed] = useState(true);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(DISMISSED_KEY).then((val) => {
+    if (!dismissedKey) {
+      setDismissed(false);
+      setLoaded(true);
+      return;
+    }
+    setLoaded(false);
+    AsyncStorage.getItem(dismissedKey).then((val) => {
       setDismissed(val === "true");
       setLoaded(true);
     });
-  }, []);
+  }, [dismissedKey]);
 
   if (!loaded || !user || dismissed) return null;
   if (isProfileComplete(profile)) return null;
@@ -30,7 +38,8 @@ export function ProfileCompletionBanner() {
   if (missing.length === 0) return null;
 
   async function handleDismiss() {
-    await AsyncStorage.setItem(DISMISSED_KEY, "true");
+    if (!dismissedKey) return;
+    await AsyncStorage.setItem(dismissedKey, "true");
     setDismissed(true);
   }
 
