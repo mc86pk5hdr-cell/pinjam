@@ -9,6 +9,8 @@ import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { apiUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
+import { CompleteProfileModal } from "@/components/CompleteProfileModal";
+import { isProfileComplete, missingProfileFields } from "@/lib/profileUtils";
 
 interface UploadedFile {
   file: File;
@@ -71,6 +73,8 @@ export default function AddListingPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [missingFields, setMissingFields] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!user) {
@@ -113,6 +117,11 @@ export default function AddListingPage() {
 
   const handleSubmit = async () => {
     if (!step3Valid) return;
+    if (!isProfileComplete(profile)) {
+      setMissingFields(missingProfileFields(profile));
+      setShowProfileModal(true);
+      return;
+    }
     setSubmitting(true);
     setError("");
 
@@ -184,7 +193,12 @@ export default function AddListingPage() {
 
       navigate(`/listing/${listingId}`);
     } catch (err: any) {
-      setError(err.message ?? "Failed to create listing");
+      if (Array.isArray(err?.missingFields) && err.missingFields.length > 0) {
+        setMissingFields(err.missingFields);
+        setShowProfileModal(true);
+      } else {
+        setError(err.message ?? "Failed to create listing");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -192,6 +206,11 @@ export default function AddListingPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <CompleteProfileModal
+        open={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        missing={missingFields}
+      />
       <Navbar />
       <div className="max-w-2xl mx-auto px-4 py-6">
         <button onClick={() => navigate("/")} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6 transition-colors">

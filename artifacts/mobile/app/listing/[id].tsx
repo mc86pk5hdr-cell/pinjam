@@ -173,9 +173,16 @@ export default function ListingDetailScreen() {
       );
       return;
     } catch (err: any) {
-      const msg =
-        err?.data?.error ?? err?.message ?? "Something went wrong. Please try again.";
-      setRentError(msg);
+      const missingFromApi: string[] | undefined =
+        err?.data?.missingFields ?? err?.missingFields;
+      if (Array.isArray(missingFromApi) && missingFromApi.length > 0) {
+        setMissingFields(missingFromApi);
+        setShowProfileModal(true);
+      } else {
+        const msg =
+          err?.data?.error ?? err?.message ?? "Something went wrong. Please try again.";
+        setRentError(msg);
+      }
     } finally {
       setRenting(false);
       setRentingStep("");

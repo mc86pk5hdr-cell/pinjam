@@ -117,7 +117,16 @@ export default function ListingDetailPage() {
           currency: "USD",
         }),
       });
-      if (!res.ok) throw new Error("Booking failed");
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        if (Array.isArray(errData?.missingFields) && errData.missingFields.length > 0) {
+          setMissingFields(errData.missingFields);
+          setShowProfileModal(true);
+          setBooking("idle");
+          return;
+        }
+        throw new Error(errData?.error ?? "Booking failed");
+      }
       const data = await res.json();
       addRental({
         listingId: listing.id,

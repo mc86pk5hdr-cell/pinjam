@@ -128,8 +128,13 @@ export default function AddListingScreen() {
       await saveListingImages(listingId, listingImages, session?.access_token ?? null).catch(() => {});
 
       router.back();
-    } catch {
-      setFormError("Could not save your listing. Please try again.");
+    } catch (err: any) {
+      if (Array.isArray(err?.missingFields) && err.missingFields.length > 0) {
+        setMissingFields(err.missingFields);
+        setShowProfileModal(true);
+      } else {
+        setFormError("Could not save your listing. Please try again.");
+      }
     } finally {
       setSubmitting(false);
     }

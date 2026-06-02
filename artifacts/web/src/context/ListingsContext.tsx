@@ -151,7 +151,9 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error ?? "Failed to create listing");
+        const error = new Error(err.error ?? "Failed to create listing") as Error & { missingFields?: string[] };
+        if (err.missingFields?.length) error.missingFields = err.missingFields;
+        throw error;
       }
 
       const { listing } = await res.json();
