@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation, Link } from "wouter";
+import { COUNTRIES } from "@/lib/countries";
 import { Edit2, Check, Trash2, LogOut, Package, Star, Grid, Pencil } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useListings } from "@/context/ListingsContext";
@@ -126,7 +127,6 @@ export default function ProfilePage() {
                     <input
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
-                      placeholder="123 Main Street"
                       className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
                     />
                   </div>
@@ -136,7 +136,6 @@ export default function ProfilePage() {
                       <input
                         value={city}
                         onChange={(e) => setCity(e.target.value)}
-                        placeholder="San Francisco"
                         className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
                       />
                     </div>
@@ -145,7 +144,6 @@ export default function ProfilePage() {
                       <input
                         value={state}
                         onChange={(e) => setState(e.target.value)}
-                        placeholder="CA"
                         className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
                       />
                     </div>
@@ -156,18 +154,21 @@ export default function ProfilePage() {
                       <input
                         value={postalCode}
                         onChange={(e) => setPostalCode(e.target.value)}
-                        placeholder="94102"
                         className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
                       />
                     </div>
                     <div>
                       <label className="text-xs text-muted-foreground font-medium mb-1 block">Country</label>
-                      <input
+                      <select
                         value={country}
                         onChange={(e) => setCountry(e.target.value)}
-                        placeholder="United States"
                         className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
-                      />
+                      >
+                        <option value="">Select a country</option>
+                        {COUNTRIES.map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                   <div>
