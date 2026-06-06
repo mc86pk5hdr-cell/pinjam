@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { isProfileComplete } from "@/lib/profile";
 import { Button } from "@/components/ui/button";
 import { User, Phone, MapPin, Building, Globe, Hash } from "lucide-react";
+import { COUNTRIES } from "@/lib/countries";
 
 function Field({
   label,
@@ -18,7 +19,7 @@ function Field({
   icon: React.ElementType;
   value: string;
   onChange: (v: string) => void;
-  placeholder: string;
+  placeholder?: string;
   type?: string;
   required?: boolean;
 }) {
@@ -37,6 +38,36 @@ function Field({
           required={required}
           className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
         />
+      </div>
+    </div>
+  );
+}
+
+function CountryField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div>
+      <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+        Country <span className="text-destructive">*</span>
+      </label>
+      <div className="relative">
+        <Globe className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          required
+          className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary appearance-none"
+        >
+          <option value="">Select a country</option>
+          {COUNTRIES.map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
       </div>
     </div>
   );
@@ -145,14 +176,14 @@ export default function CompleteProfilePage() {
             icon={User}
             value={fullName}
             onChange={setFullName}
-            placeholder="Jane Doe"
+            placeholder="Your full name"
           />
           <Field
             label="Phone Number"
             icon={Phone}
             value={phone}
             onChange={setPhone}
-            placeholder="+1 (555) 000-0000"
+            placeholder="Your phone number"
             type="tel"
           />
           <div className="border-t border-border pt-4">
@@ -163,7 +194,6 @@ export default function CompleteProfilePage() {
                 icon={MapPin}
                 value={address}
                 onChange={setAddress}
-                placeholder="123 Main Street"
               />
               <div className="grid grid-cols-2 gap-3">
                 <Field
@@ -171,14 +201,12 @@ export default function CompleteProfilePage() {
                   icon={Building}
                   value={city}
                   onChange={setCity}
-                  placeholder="San Francisco"
                 />
                 <Field
                   label="State / Province"
                   icon={Building}
                   value={state}
                   onChange={setState}
-                  placeholder="CA"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -187,15 +215,8 @@ export default function CompleteProfilePage() {
                   icon={Hash}
                   value={postalCode}
                   onChange={setPostalCode}
-                  placeholder="94102"
                 />
-                <Field
-                  label="Country"
-                  icon={Globe}
-                  value={country}
-                  onChange={setCountry}
-                  placeholder="United States"
-                />
+                <CountryField value={country} onChange={setCountry} />
               </div>
             </div>
           </div>
