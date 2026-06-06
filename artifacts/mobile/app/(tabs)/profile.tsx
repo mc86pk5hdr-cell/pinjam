@@ -2,10 +2,12 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  FlatList,
   Image,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -15,6 +17,8 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import COUNTRIES from "@/constants/countries";
 
 import { ReviewsSection } from "@/components/ReviewsSection";
 import Colors from "@/constants/colors";
@@ -57,6 +61,8 @@ export default function ProfileScreen() {
   const [country, setCountry] = useState(profile?.country ?? "");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [countryModalVisible, setCountryModalVisible] = useState(false);
+  const [countrySearch, setCountrySearch] = useState("");
 
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -156,7 +162,78 @@ export default function ProfileScreen() {
     }
   };
 
+  const filteredCountries = useMemo(() => {
+    const q = countrySearch.trim().toLowerCase();
+    if (!q) return COUNTRIES;
+    return COUNTRIES.filter((c) => c.toLowerCase().includes(q));
+  }, [countrySearch]);
+
   return (
+    <>
+    <Modal
+      visible={countryModalVisible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={() => setCountryModalVisible(false)}
+    >
+      <View style={styles.modalContainer}>
+        <View style={styles.modalHeader}>
+          <Text style={styles.modalTitle}>Select Country</Text>
+          <Pressable
+            onPress={() => setCountryModalVisible(false)}
+            hitSlop={8}
+            style={styles.modalCloseBtn}
+          >
+            <Ionicons name="close" size={22} color={C.text} />
+          </Pressable>
+        </View>
+        <View style={styles.modalSearchWrap}>
+          <Ionicons name="search-outline" size={16} color={C.textSecondary} />
+          <TextInput
+            style={styles.modalSearchInput}
+            placeholder="Search countries…"
+            placeholderTextColor={C.textTertiary}
+            value={countrySearch}
+            onChangeText={setCountrySearch}
+            autoFocus
+            autoCorrect={false}
+            clearButtonMode="while-editing"
+          />
+        </View>
+        <FlatList
+          data={filteredCountries}
+          keyExtractor={(item) => item}
+          keyboardShouldPersistTaps="handled"
+          ItemSeparatorComponent={() => <View style={styles.modalDivider} />}
+          renderItem={({ item }) => (
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync();
+                setCountry(item);
+                setCountryModalVisible(false);
+              }}
+              style={({ pressed }) => [
+                styles.modalItem,
+                pressed && styles.modalItemPressed,
+                item === country && styles.modalItemSelected,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.modalItemText,
+                  item === country && styles.modalItemTextSelected,
+                ]}
+              >
+                {item}
+              </Text>
+              {item === country && (
+                <Ionicons name="checkmark" size={18} color={C.tint} />
+              )}
+            </Pressable>
+          )}
+        />
+      </View>
+    </Modal>
     <ScrollView
       style={styles.container}
       contentContainerStyle={[
@@ -361,12 +438,13 @@ export default function ProfileScreen() {
             keyboardType="default"
           />
           <View style={styles.divider} />
-          <InfoRow
-            icon="earth-outline"
-            label="Country"
+          <CountryPickerRow
             value={editing ? country : (profile?.country ?? "—")}
             editing={editing}
-            onChange={setCountry}
+            onPress={() => {
+              setCountrySearch("");
+              setCountryModalVisible(true);
+            }}
           />
           <View style={styles.divider} />
           <InfoRow
@@ -476,6 +554,34 @@ export default function ProfileScreen() {
         </View>
       )}
     </ScrollView>
+    </>
+  );
+}
+
+interface CountryPickerRowProps {
+  value: string;
+  editing: boolean;
+  onPress: () => void;
+}
+
+function CountryPickerRow({ value, editing, onPress }: CountryPickerRowProps) {
+  return (
+    <View style={styles.infoRow}>
+      <Ionicons name="earth-outline" size={18} color={C.textSecondary} />
+      <View style={styles.infoContent}>
+        <Text style={styles.infoLabel}>Country</Text>
+        {editing ? (
+          <Pressable onPress={onPress} style={styles.countryPickerBtn}>
+            <Text style={[styles.infoInput, !value && { color: C.textTertiary }]}>
+              {value || "Select country…"}
+            </Text>
+            <Ionicons name="chevron-down" size={16} color={C.tint} />
+          </Pressable>
+        ) : (
+          <Text style={styles.infoValue}>{value || "—"}</Text>
+        )}
+      </View>
+    </View>
   );
 }
 
@@ -856,5 +962,81 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
     color: "#fff",
+  },
+  countryPickerBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderBottomWidth: 1,
+    borderBottomColor: C.tint,
+    paddingBottom: 1,
+  },
+  modalContainer: {
+    flex: 1,
+    backgroundColor: C.background,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: C.separator,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
+    color: C.text,
+  },
+  modalCloseBtn: {
+    padding: 4,
+  },
+  modalSearchWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    margin: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    backgroundColor: C.card,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: C.cardBorder,
+  },
+  modalSearchInput: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: C.text,
+    padding: 0,
+  },
+  modalDivider: {
+    height: 1,
+    backgroundColor: C.separator,
+    marginLeft: 16,
+  },
+  modalItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+  },
+  modalItemPressed: {
+    backgroundColor: C.tintLight,
+  },
+  modalItemSelected: {
+    backgroundColor: C.tintLight,
+  },
+  modalItemText: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: C.text,
+  },
+  modalItemTextSelected: {
+    fontFamily: "Inter_600SemiBold",
+    color: C.tint,
   },
 });
