@@ -7,6 +7,7 @@ import { Navbar } from "@/components/Navbar";
 import { ListingCard } from "@/components/ListingCard";
 import { Button } from "@/components/ui/button";
 import { ProfileCompletionBanner } from "@/components/ProfileCompletionBanner";
+import { HowItWorks } from "@/components/HowItWorks";
 
 function getSearchParams() {
   return new URLSearchParams(window.location.search);
@@ -123,6 +124,8 @@ export default function ExplorePage() {
             ))}
           </div>
         )}
+
+        <HowItWorks />
       </div>
     </div>
   );
