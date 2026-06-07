@@ -1,0 +1,120 @@
+Update the Profile Completion form with the following changes:
+
+1. Move the Country field
+Move the existing Country dropdown so that it appears immediately after the "Full Name" field.
+The new field order should be:
+Full Name
+Country
+State / Province
+City / Town
+Mobile Number
+(Home Address and other existing fields remain unchanged)
+2. Make State/Province dependent on Country
+The State / Province field should automatically populate based on the selected country.
+Initially, the field should be disabled until a country is selected.
+When the country changes:
+Clear any previously selected State/Province.
+Load the appropriate list of states/provinces for the selected country.
+Enable the dropdown.
+
+Example:
+
+If Country = Brunei Darussalam:
+
+Brunei-Muara
+Belait
+Tutong
+Temburong
+
+If Country = Malaysia:
+
+Johor
+Kedah
+Kelantan
+Kuala Lumpur
+Labuan
+Malacca
+Negeri Sembilan
+Pahang
+Penang
+Perak
+Perlis
+Putrajaya
+Sabah
+Sarawak
+Selangor
+Terengganu
+3. Make City/Town dependent on State/Province
+Convert the City / Town field into a dropdown that is populated automatically based on the selected State/Province.
+The field should remain disabled until a State/Province is selected.
+When the State/Province changes:
+Clear any previously selected City/Town.
+Load the relevant cities/towns for that state/province.
+
+Example:
+
+Country = Brunei Darussalam
+State = Brunei-Muara
+
+Available cities/towns may include:
+
+Bandar Seri Begawan
+Gadong
+Berakas
+Kiulap
+Sengkurong
+Muara
+Jerudong
+Mentiri
+Lambak
+4. Dynamic cascading behavior
+
+Implement a three-level cascading selector:
+
+Full Name
+   ↓
+Country
+   ↓
+State / Province
+   ↓
+City / Town
+
+Rules:
+
+Changing the Country resets both State/Province and City/Town.
+Changing the State/Province resets City/Town.
+State/Province cannot be selected until a Country has been chosen.
+City/Town cannot be selected until a State/Province has been chosen.
+5. Future-proof implementation
+Use a structured JSON (or equivalent) data model for Country → State/Province → City/Town mappings.
+The solution should be easily extendable by simply updating the data source without modifying the UI logic.
+The implementation should support future international expansion of the Pinjam platform.
+
+Example structure:
+
+{
+  "Brunei Darussalam": {
+    "Brunei-Muara": [
+      "Bandar Seri Begawan",
+      "Gadong",
+      "Berakas",
+      "Kiulap"
+    ],
+    "Belait": [
+      "Kuala Belait",
+      "Seria"
+    ]
+  },
+  "Malaysia": {
+    "Selangor": [
+      "Shah Alam",
+      "Petaling Jaya",
+      "Subang Jaya"
+    ]
+  }
+}
+6. User Experience
+Keep the existing Country picker implementation unchanged.
+Preserve the current styling, responsiveness, and validation behavior.
+Ensure the form works well on both desktop and mobile.
+Existing user profiles should continue to load correctly, with previously saved values mapped to the new dropdowns where possible.
