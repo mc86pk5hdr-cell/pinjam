@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
-import { Upload, X, Star, ChevronLeft, ChevronRight, Check } from "lucide-react";
+import { Upload, X, Star, ChevronLeft, ChevronRight, Check, MapPin, Pencil } from "lucide-react";
 import { ALL_CATEGORIES, PRICING_TYPES } from "@workspace/shared";
 import type { RentalPricingType } from "@workspace/shared";
 import { useListings } from "@/context/ListingsContext";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { apiUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { CompleteProfileModal } from "@/components/CompleteProfileModal";
+import { LocationPickerModal } from "@/components/LocationPickerModal";
 import { isProfileComplete, missingProfileFields } from "@/lib/profileUtils";
 
 interface UploadedFile {
@@ -74,6 +75,7 @@ export default function AddListingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showLocationModal, setShowLocationModal] = useState(false);
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -210,6 +212,12 @@ export default function AddListingPage() {
         open={showProfileModal}
         onClose={() => setShowProfileModal(false)}
         missing={missingFields}
+      />
+      <LocationPickerModal
+        open={showLocationModal}
+        onClose={() => setShowLocationModal(false)}
+        onConfirm={(area) => setLocation(area)}
+        initialValue={location}
       />
       <Navbar />
       <div className="max-w-2xl mx-auto px-4 py-6">
@@ -358,12 +366,26 @@ export default function AddListingPage() {
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Location <span className="text-destructive">*</span></label>
-              <input
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="e.g. San Francisco, CA"
-                className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-              />
+              {location ? (
+                <button
+                  type="button"
+                  onClick={() => setShowLocationModal(true)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-border bg-background hover:bg-muted text-sm transition-colors text-left"
+                >
+                  <MapPin className="w-4 h-4 text-primary flex-shrink-0" />
+                  <span className="flex-1 text-foreground">{location}</span>
+                  <Pencil className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowLocationModal(true)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-dashed border-border bg-background hover:bg-muted text-sm transition-colors"
+                >
+                  <MapPin className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                  <span className="text-muted-foreground">Set your general area…</span>
+                </button>
+              )}
             </div>
           </div>
         )}

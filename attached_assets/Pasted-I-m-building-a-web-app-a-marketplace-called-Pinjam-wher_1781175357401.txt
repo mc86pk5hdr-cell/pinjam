@@ -1,0 +1,63 @@
+I'm building a web app (a marketplace called "Pinjam" where users list items 
+to lend/rent out). I want to add a privacy-friendly location feature similar 
+to Facebook Marketplace, using the free OpenStreetMap Nominatim service (no 
+API key, no payment method needed) and Leaflet for a map preview.
+
+REQUIREMENTS:
+
+1. When a user clicks "List Item", a modal popup appears asking them to set 
+   their location.
+
+2. Inside the modal, a "Use my current location" button uses the browser's 
+   built-in Geolocation API (navigator.geolocation.getCurrentPosition) to get 
+   the user's latitude and longitude. Handle the permission request gracefully 
+   and show a clear message if the user denies permission or location fails.
+
+3. Reverse-geocode those coordinates into a GENERAL location only — the 
+   district / town / city name (e.g. "Kuala Belait" or "Gadong"), NOT the exact 
+   street address.
+
+4. PRIVACY IS CRITICAL: never store or display the user's exact coordinates. 
+   Only keep and show the fuzzy/general area name. The displayed location should 
+   represent a broad general area (roughly 20–50km), not a pinpoint.
+
+NOMINATIM SETUP (important):
+- Do the reverse-geocoding on the SERVER side, not in the browser. Nominatim's 
+  usage policy requires a custom User-Agent header identifying my app, and 
+  browsers don't allow setting that from frontend fetch — so the frontend sends 
+  the coordinates to my own backend endpoint, and the backend calls Nominatim.
+- Backend endpoint to call: 
+  https://nominatim.openstreetmap.org/reverse?format=json&lat=<LAT>&lon=<LON>&zoom=10
+  (zoom=10 keeps the result at city/district level, which helps the fuzzing.)
+- Set a User-Agent header on the backend request: 
+  "PinjamApp/1.0 (contact: zainol.ariffin@gmail.com)"
+- From the JSON response, extract a general area name from the "address" object, 
+  trying these fields in order: suburb, town, city, county, state.
+- The backend should return TWO things to the frontend: (a) the general area 
+  name, and (b) the lat/lon of the matched AREA itself from the Nominatim 
+  response (this is the district centre, already coarse — use this for the map 
+  preview, NOT the user's exact coordinates).
+- Respect Nominatim's rate limit of max 1 request per second.
+
+5. MAP PREVIEW:
+- Inside the modal, show a small Leaflet map (using free OpenStreetMap tiles, 
+  no API key) centred on the district-centre coordinates returned by the backend.
+- Do NOT drop a pin marker. Instead, draw a translucent circle (~30km radius) 
+  over the general area so it visually communicates "somewhere in this region" 
+  rather than an exact spot.
+- The map is for visual confirmation only — it must use the coarse district 
+  centre, never the user's precise coordinates.
+
+6. Once confirmed, save ONLY the general area name with the item listing and 
+   close the modal, showing the chosen area on the listing form.
+
+7. Manual fallback: include a text input where the user can type their general 
+   area instead, in case they decline location access.
+
+TECH NOTES:
+- This is a web app — use browser APIs and fetch, no React Native.
+- The backend must discard the user's raw lat/lon after extracting the area name. 
+  Never persist the user's exact coordinates.
+- Tell me which packages you install (e.g. Leaflet) and any setup steps needed.
+
+Please build this feature.
