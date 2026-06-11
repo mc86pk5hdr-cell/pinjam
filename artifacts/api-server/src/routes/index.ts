@@ -6,7 +6,6 @@ import conversationsRouter from "./conversations";
 import reviewsRouter from "./reviews";
 import listingsRouter from "./listings";
 import storageRouter from "./storage";
-import geocodingRouter from "./geocoding";
 
 const router: IRouter = Router();
 
@@ -17,6 +16,5 @@ router.use(conversationsRouter);
 router.use(reviewsRouter);
 router.use(listingsRouter);
 router.use(storageRouter);
-router.use(geocodingRouter);
 
 export default router;

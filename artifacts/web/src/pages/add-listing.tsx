@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { apiUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { CompleteProfileModal } from "@/components/CompleteProfileModal";
-import { LocationPickerModal } from "@/components/LocationPickerModal";
 import { isProfileComplete, missingProfileFields } from "@/lib/profileUtils";
 
 interface UploadedFile {
@@ -76,7 +75,6 @@ export default function AddListingPage() {
   const [error, setError] = useState("");
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [missingFields, setMissingFields] = useState<string[]>([]);
-  const [showLocationModal, setShowLocationModal] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!user) {
@@ -212,12 +210,6 @@ export default function AddListingPage() {
         open={showProfileModal}
         onClose={() => setShowProfileModal(false)}
         missing={missingFields}
-      />
-      <LocationPickerModal
-        open={showLocationModal}
-        current={location}
-        onConfirm={(area) => setLocation(area)}
-        onClose={() => setShowLocationModal(false)}
       />
       <Navbar />
       <div className="max-w-2xl mx-auto px-4 py-6">
@@ -366,16 +358,12 @@ export default function AddListingPage() {
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Location <span className="text-destructive">*</span></label>
-              <button
-                type="button"
-                onClick={() => setShowLocationModal(true)}
-                className={`w-full text-sm px-3 py-2.5 rounded-lg border bg-background text-left flex items-center gap-2 transition-colors hover:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary ${
-                  location ? "border-border text-foreground" : "border-border text-muted-foreground"
-                }`}
-              >
-                <span className="flex-1 truncate">{location || "Set your area…"}</span>
-                <span className="text-xs text-primary font-medium flex-shrink-0">{location ? "Change" : "Detect / type"}</span>
-              </button>
+              <input
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="e.g. San Francisco, CA"
+                className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              />
             </div>
           </div>
         )}
