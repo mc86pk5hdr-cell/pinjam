@@ -39,12 +39,26 @@ router.post("/geocode/reverse", async (req, res) => {
     const data = await response.json();
     const addr = (data.address ?? {}) as Record<string, string>;
 
-    const area =
+    let area =
       addr.suburb ||
+      addr.village ||
+      addr.municipality ||
       addr.town ||
       addr.city ||
+      addr.city_district ||
+      addr.district ||
       addr.county ||
+      addr.subdistrict ||
+      addr.state_district ||
       addr.state;
+
+    if (!area && typeof data.display_name === "string") {
+      area = data.display_name.split(",")[0]?.trim();
+    }
+
+    if (area) {
+      area = area.replace(/\s+District$/i, "").trim();
+    }
 
     if (!area) {
       return res
