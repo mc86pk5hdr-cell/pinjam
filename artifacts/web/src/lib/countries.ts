@@ -1,57 +1,26 @@
-export const COUNTRIES: string[] = [
-  "Afghanistan", "Albania", "Algeria", "Andorra", "Angola",
-  "Antigua and Barbuda", "Argentina", "Armenia", "Australia", "Austria",
-  "Azerbaijan", "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Belarus",
-  "Belgium", "Belize", "Benin", "Bhutan", "Bolivia",
-  "Bosnia and Herzegovina", "Botswana", "Brazil", "Brunei", "Bulgaria",
-  "Burkina Faso", "Burundi", "Cabo Verde", "Cambodia", "Cameroon", "Canada",
-  "Central African Republic", "Chad", "Chile", "China", "Colombia",
-  "Comoros", "Congo (Brazzaville)", "Congo (Kinshasa)", "Costa Rica",
-  "Croatia", "Cuba", "Cyprus", "Czech Republic", "Denmark", "Djibouti",
-  "Dominica", "Dominican Republic", "Ecuador", "Egypt", "El Salvador",
-  "Equatorial Guinea", "Eritrea", "Estonia", "Eswatini", "Ethiopia", "Fiji",
-  "Finland", "France", "Gabon", "Gambia", "Georgia", "Germany", "Ghana",
-  "Greece", "Grenada", "Guatemala", "Guinea", "Guinea-Bissau", "Guyana",
-  "Haiti", "Honduras", "Hungary", "Iceland", "India", "Indonesia", "Iran",
-  "Iraq", "Ireland", "Israel", "Italy", "Jamaica", "Japan", "Jordan",
-  "Kazakhstan", "Kenya", "Kiribati", "Kuwait", "Kyrgyzstan", "Laos",
-  "Latvia", "Lebanon", "Lesotho", "Liberia", "Libya", "Liechtenstein",
-  "Lithuania", "Luxembourg", "Madagascar", "Malawi", "Malaysia", "Maldives",
-  "Mali", "Malta", "Marshall Islands", "Mauritania", "Mauritius", "Mexico",
-  "Micronesia", "Moldova", "Monaco", "Mongolia", "Montenegro", "Morocco",
-  "Mozambique", "Myanmar", "Namibia", "Nauru", "Nepal", "Netherlands",
-  "New Zealand", "Nicaragua", "Niger", "Nigeria", "North Korea",
-  "North Macedonia", "Norway", "Oman", "Pakistan", "Palau", "Palestine",
-  "Panama", "Papua New Guinea", "Paraguay", "Peru", "Philippines", "Poland",
-  "Portugal", "Qatar", "Romania", "Russia", "Rwanda",
-  "Saint Kitts and Nevis", "Saint Lucia",
-  "Saint Vincent and the Grenadines", "Samoa", "San Marino",
-  "Sao Tome and Principe", "Saudi Arabia", "Senegal", "Serbia",
-  "Seychelles", "Sierra Leone", "Singapore", "Slovakia", "Slovenia",
-  "Solomon Islands", "Somalia", "South Africa", "South Korea", "South Sudan",
-  "Spain", "Sri Lanka", "Sudan", "Suriname", "Sweden", "Switzerland",
-  "Syria", "Taiwan", "Tajikistan", "Tanzania", "Thailand", "Timor-Leste",
-  "Togo", "Tonga", "Trinidad and Tobago", "Tunisia", "Turkey",
-  "Turkmenistan", "Tuvalu", "Uganda", "Ukraine", "United Arab Emirates",
-  "United Kingdom", "United States", "Uruguay", "Uzbekistan", "Vanuatu",
-  "Vatican City", "Venezuela", "Vietnam", "Yemen", "Zambia", "Zimbabwe",
+import { Country, State, City } from "country-state-city";
 
-  // Additional ISO 3166-1 territories & dependencies
-  "Åland Islands", "American Samoa", "Anguilla", "Antarctica",
-  "Aruba", "Ascension Island", "Bermuda", "Bonaire, Sint Eustatius and Saba",
-  "Bouvet Island", "British Indian Ocean Territory",
-  "British Virgin Islands", "Cayman Islands", "Christmas Island",
-  "Cocos (Keeling) Islands", "Cook Islands", "Curaçao",
-  "Falkland Islands", "Faroe Islands", "French Guiana",
-  "French Polynesia", "French Southern Territories", "Gibraltar",
-  "Greenland", "Guadeloupe", "Guam", "Guernsey", "Heard Island and McDonald Islands",
-  "Hong Kong", "Isle of Man", "Jan Mayen", "Jersey",
-  "Kosovo", "Macao", "Martinique", "Mayotte", "Montserrat",
-  "New Caledonia", "Niue", "Norfolk Island", "Northern Mariana Islands",
-  "Pitcairn Islands", "Puerto Rico", "Réunion", "Saint Barthélemy",
-  "Saint Helena", "Saint Martin", "Saint Pierre and Miquelon",
-  "Sint Maarten", "South Georgia and the South Sandwich Islands",
-  "Svalbard and Jan Mayen", "Tokelau", "Turks and Caicos Islands",
-  "United States Minor Outlying Islands", "United States Virgin Islands",
-  "Wallis and Futuna", "Western Sahara",
-].sort((a, b) => a.localeCompare(b));
+export const COUNTRIES: string[] = Country.getAllCountries()
+  .map((c) => c.name)
+  .sort((a, b) => a.localeCompare(b));
+
+const nameToIso: Record<string, string> = {};
+for (const c of Country.getAllCountries()) {
+  nameToIso[c.name] = c.isoCode;
+}
+
+export function countryNameToIso(name: string): string | undefined {
+  return nameToIso[name];
+}
+
+export function getStatesForCountry(countryName: string) {
+  const iso = countryNameToIso(countryName);
+  if (!iso) return [];
+  return State.getStatesOfCountry(iso);
+}
+
+export function getCitiesForState(countryName: string, stateIso: string) {
+  const iso = countryNameToIso(countryName);
+  if (!iso) return [];
+  return City.getCitiesOfState(iso, stateIso);
+}

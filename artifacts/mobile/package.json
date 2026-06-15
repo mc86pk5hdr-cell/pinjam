@@ -58,6 +58,7 @@
   "dependencies": {
     "@nkzw/create-context-hook": "^1.1.0",
     "@supabase/supabase-js": "^2.105.3",
+    "country-state-city": "^3.2.1",
     "expo-image-manipulator": "^14.0.8",
     "react-native-webview": "^13.16.1"
   }

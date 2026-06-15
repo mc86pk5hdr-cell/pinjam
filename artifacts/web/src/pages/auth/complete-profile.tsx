@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { isProfileComplete } from "@/lib/profile";
 import { Button } from "@/components/ui/button";
 import { User, Phone, MapPin, Building, Globe, Hash } from "lucide-react";
-import { COUNTRIES } from "@/lib/countries";
+import { getStatesForCountry, getCitiesForState, COUNTRIES } from "@/lib/countries";
 
 function Field({
   label,
@@ -43,29 +43,39 @@ function Field({
   );
 }
 
-function CountryField({
+function SelectField({
+  label,
+  icon: Icon,
   value,
   onChange,
+  options,
+  placeholder,
+  required = true,
 }: {
+  label: string;
+  icon: React.ElementType;
   value: string;
   onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+  placeholder?: string;
+  required?: boolean;
 }) {
   return (
     <div>
       <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-        Country <span className="text-destructive">*</span>
+        {label} {required && <span className="text-destructive">*</span>}
       </label>
       <div className="relative">
-        <Globe className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+        <Icon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
         <select
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          required
+          required={required}
           className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary appearance-none"
         >
-          <option value="">Select a country</option>
-          {COUNTRIES.map((c) => (
-            <option key={c} value={c}>{c}</option>
+          <option value="">{placeholder ?? `Select ${label}`}</option>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
           ))}
         </select>
       </div>
@@ -83,7 +93,8 @@ export default function CompleteProfilePage() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
-  const [state, setState] = useState("");
+  const [stateVal, setStateVal] = useState("");
+  const [stateIso, setStateIso] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [country, setCountry] = useState("");
 
@@ -101,10 +112,23 @@ export default function CompleteProfilePage() {
       setFullName(profile.full_name ?? "");
       setPhone(profile.phone_number ?? "");
       setAddress(profile.address ?? "");
-      setCity(profile.city ?? "");
-      setState(profile.state ?? "");
       setPostalCode(profile.postal_code ?? "");
-      setCountry(profile.country ?? "");
+      const savedCountry = profile.country ?? "";
+      setCountry(savedCountry);
+
+      const savedState = profile.state ?? "";
+      const states = getStatesForCountry(savedCountry);
+      const matchedState = states.find((s) => s.name === savedState || s.isoCode === savedState);
+      if (matchedState) {
+        setStateVal(matchedState.name);
+        setStateIso(matchedState.isoCode);
+      } else {
+        setStateVal(savedState);
+        setStateIso("");
+      }
+
+      const savedCity = profile.city ?? "";
+      setCity(savedCity);
     }
   }, [profile]);
 
@@ -114,12 +138,36 @@ export default function CompleteProfilePage() {
     }
   }, [loading, profile, next, navigate]);
 
+  const stateOptions = useMemo(() => getStatesForCountry(country), [country]);
+  const cityOptions = useMemo(
+    () => (stateIso ? getCitiesForState(country, stateIso) : []),
+    [country, stateIso]
+  );
+
+  const handleCountryChange = (val: string) => {
+    setCountry(val);
+    setStateVal("");
+    setStateIso("");
+    setCity("");
+  };
+
+  const handleStateChange = (val: string) => {
+    const found = stateOptions.find((s) => s.isoCode === val);
+    setStateIso(val);
+    setStateVal(found?.name ?? val);
+    setCity("");
+  };
+
+  const handleCityChange = (val: string) => {
+    setCity(val);
+  };
+
   const allFilled =
     fullName.trim() &&
     phone.trim() &&
     address.trim() &&
     city.trim() &&
-    state.trim() &&
+    stateVal.trim() &&
     postalCode.trim() &&
     country.trim();
 
@@ -134,7 +182,7 @@ export default function CompleteProfilePage() {
         phone_number: phone.trim(),
         address: address.trim(),
         city: city.trim(),
-        state: state.trim(),
+        state: stateVal.trim(),
         postal_code: postalCode.trim(),
         country: country.trim(),
       });
@@ -156,6 +204,8 @@ export default function CompleteProfilePage() {
   }
 
   if (!user) return null;
+
+  const countryOptions = COUNTRIES.map((c) => ({ value: c, label: c }));
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center px-4 py-8">
@@ -189,6 +239,14 @@ export default function CompleteProfilePage() {
           <div className="border-t border-border pt-4">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Address</p>
             <div className="space-y-3">
+              <SelectField
+                label="Country"
+                icon={Globe}
+                value={country}
+                onChange={handleCountryChange}
+                options={countryOptions}
+                placeholder="Select a country"
+              />
               <Field
                 label="Street Address"
                 icon={MapPin}
@@ -196,28 +254,47 @@ export default function CompleteProfilePage() {
                 onChange={setAddress}
               />
               <div className="grid grid-cols-2 gap-3">
-                <Field
-                  label="City / Town"
-                  icon={Building}
-                  value={city}
-                  onChange={setCity}
-                />
-                <Field
-                  label="State / Province"
-                  icon={Building}
-                  value={state}
-                  onChange={setState}
-                />
+                {stateOptions.length > 0 ? (
+                  <SelectField
+                    label="State / Province"
+                    icon={Building}
+                    value={stateIso}
+                    onChange={handleStateChange}
+                    options={stateOptions.map((s) => ({ value: s.isoCode, label: s.name }))}
+                    placeholder="Select state"
+                  />
+                ) : (
+                  <Field
+                    label="State / Province"
+                    icon={Building}
+                    value={stateVal}
+                    onChange={(v) => { setStateVal(v); setStateIso(""); }}
+                  />
+                )}
+                {cityOptions.length > 0 ? (
+                  <SelectField
+                    label="City / Town"
+                    icon={Building}
+                    value={city}
+                    onChange={handleCityChange}
+                    options={cityOptions.map((c) => ({ value: c.name, label: c.name }))}
+                    placeholder="Select city"
+                  />
+                ) : (
+                  <Field
+                    label="City / Town"
+                    icon={Building}
+                    value={city}
+                    onChange={setCity}
+                  />
+                )}
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <Field
-                  label="Postal / ZIP Code"
-                  icon={Hash}
-                  value={postalCode}
-                  onChange={setPostalCode}
-                />
-                <CountryField value={country} onChange={setCountry} />
-              </div>
+              <Field
+                label="Postal / ZIP Code"
+                icon={Hash}
+                value={postalCode}
+                onChange={setPostalCode}
+              />
             </div>
           </div>
 
