@@ -99,39 +99,56 @@ export function LocationPickerModal({ open, onClose, onConfirm, initialValue = "
       return;
     }
 
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        setStatus("geocoding");
-        try {
-          const res = await fetch(apiUrl("/geocode/reverse"), {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              lat: pos.coords.latitude,
-              lng: pos.coords.longitude,
-            }),
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error ?? "Could not determine your area");
-          setStatus("success");
-          setResult(data);
-          setManualInput(data.area);
-        } catch (err: any) {
-          setStatus("error");
-          setErrorMsg(err.message ?? "Could not determine your area. Try typing it below.");
-        }
-      },
-      (err) => {
+    const onSuccess = async (pos: GeolocationPosition) => {
+      setStatus("geocoding");
+      try {
+        const res = await fetch(apiUrl("/geocode/reverse"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "Could not determine your area");
+        setStatus("success");
+        setResult(data);
+        setManualInput(data.area);
+      } catch (err: any) {
         setStatus("error");
-        if (err.code === err.PERMISSION_DENIED) {
-          setErrorMsg("Location access was denied. You can type your area below instead.");
-        } else if (err.code === err.POSITION_UNAVAILABLE) {
-          setErrorMsg("Your location is currently unavailable. Please type your area below.");
-        } else {
-          setErrorMsg("Could not get your location. Please type your area below.");
-        }
-      },
-      { timeout: 12000, maximumAge: 60000 }
+        setErrorMsg(err.message ?? "Could not determine your area. Try typing it below.");
+      }
+    };
+
+    const onError = (err: GeolocationPositionError, isRetry: boolean) => {
+      // The fast network-based lookup sometimes fails where GPS succeeds —
+      // retry once with high accuracy before giving up.
+      if (err.code === err.POSITION_UNAVAILABLE && !isRetry) {
+        navigator.geolocation.getCurrentPosition(
+          onSuccess,
+          (e) => onError(e, true),
+          { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+        );
+        return;
+      }
+
+      setStatus("error");
+      if (err.code === err.PERMISSION_DENIED) {
+        setErrorMsg("Location access was denied. Allow location for this site in your browser settings, or type your area below.");
+      } else if (err.code === err.POSITION_UNAVAILABLE) {
+        setErrorMsg("Couldn't get a location fix — your device's location service may be turned off. Turn it on and try again, or just type your area below.");
+      } else if (err.code === err.TIMEOUT) {
+        setErrorMsg("Location request timed out. Try again, or type your area below.");
+      } else {
+        setErrorMsg("Could not get your location. Please type your area below.");
+      }
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      onSuccess,
+      (e) => onError(e, false),
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
     );
   };
 
