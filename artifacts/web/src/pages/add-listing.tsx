@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
-import { Upload, X, Star, ChevronLeft, ChevronRight, Check, MapPin, Pencil } from "lucide-react";
+import { Upload, X, Star, ChevronLeft, ChevronRight, Check, MapPin, Pencil, Info } from "lucide-react";
 import { ALL_CATEGORIES, PRICING_TYPES } from "@workspace/shared";
 import type { RentalPricingType } from "@workspace/shared";
 import { useListings } from "@/context/ListingsContext";
@@ -116,6 +116,19 @@ export default function AddListingPage() {
     (step === 1 && step1Valid) ||
     (step === 2 && step2Valid) ||
     (step === 3 && step3Valid);
+
+  const stepHint = (() => {
+    if (step === 1 && !step1Valid) return "Add at least 1 photo to continue.";
+    if (step === 2 && !step2Valid) {
+      if (title.trim().length < 3) return "Title must be at least 3 characters.";
+      if (description.trim().length < 10)
+        return `Description must be at least 10 characters (currently ${description.trim().length}).`;
+      if (!category) return "Select a category to continue.";
+      if (location.trim().length < 2) return "Set your location to continue.";
+    }
+    if (step === 3 && !step3Valid) return "Enter a price greater than 0 to continue.";
+    return "";
+  })();
 
   const handleSubmit = async () => {
     if (!step3Valid) return;
@@ -342,7 +355,9 @@ export default function AddListingPage() {
                 maxLength={1000}
                 className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary resize-none"
               />
-              <p className="text-xs text-muted-foreground mt-1 text-right">{description.length}/1000</p>
+              <p className={`text-xs mt-1 text-right ${description.trim().length > 0 && description.trim().length < 10 ? "text-amber-600 dark:text-amber-500" : "text-muted-foreground"}`}>
+                {description.trim().length < 10 ? `${description.length}/1000 · min 10 characters` : `${description.length}/1000`}
+              </p>
             </div>
 
             <div>
@@ -462,8 +477,16 @@ export default function AddListingPage() {
           </div>
         )}
 
+        {/* Validation hint */}
+        {stepHint && (
+          <p className="mt-6 text-xs text-amber-600 dark:text-amber-500 flex items-center justify-end gap-1.5">
+            <Info className="w-3.5 h-3.5 flex-shrink-0" />
+            {stepHint}
+          </p>
+        )}
+
         {/* Navigation buttons */}
-        <div className="flex justify-between mt-6 gap-3">
+        <div className={`flex justify-between gap-3 ${stepHint ? "mt-3" : "mt-6"}`}>
           {step > 1 ? (
             <Button type="button" variant="outline" onClick={() => setStep((s) => s - 1)} className="gap-1.5">
               <ChevronLeft className="w-4 h-4" />
