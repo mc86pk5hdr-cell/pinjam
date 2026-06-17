@@ -13,6 +13,8 @@ export const listingsTable = pgTable("listings", {
   ownerId: text("owner_id").notNull(),
   ownerName: text("owner_name").notNull(),
   status: text("status").notNull().default("available"),
+  moderationStatus: text("moderation_status").notNull().default("pending"),
+  rejectionReason: text("rejection_reason"),
   rating: numeric("rating", { precision: 3, scale: 2 }).notNull().default("0"),
   reviewCount: numeric("review_count", { precision: 10, scale: 0 }).notNull().default("0"),
   isDeleted: boolean("is_deleted").notNull().default(false),

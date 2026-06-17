@@ -1,0 +1,34 @@
+Add an admin review flow for item listings, similar to Facebook Marketplace. Here's what needs to change:
+
+1. DATABASE/SCHEMA
+- Add a `status` field to the listings/items table with values: 'pending', 'approved', 'rejected'
+- Default status for all new listings should be 'pending'
+- Add an optional `rejection_reason` text field so admin can explain why a listing was rejected
+
+2. LISTING SUBMISSION FLOW (User side)
+- When a user submits a new listing, set status to 'pending' automatically
+- Show the user a clear message after submission: "Your listing is under review. We'll notify you once it's approved."
+- On the user's dashboard / my listings page, show a status badge on each listing: Pending (yellow), Approved (green), Rejected (red)
+- If rejected, show the rejection reason to the listing owner
+- Rejected listings should allow the user to edit and resubmit (which resets status back to 'pending')
+
+3. PUBLIC BROWSING
+- Only show listings with status = 'approved' in search results, homepage, and browse pages
+- Pending and rejected listings should be invisible to other users
+
+4. ADMIN PANEL
+- The admin user is identified by email: hambaallah@me.com — this account should automatically have admin privileges
+- Create an admin-only route/page at /admin/listings (protected — only accessible to the admin account)
+- Show a queue of all pending listings with: item photos, title, description, category, price, and the seller's name/email
+- Each listing should have two action buttons: Approve and Reject
+- Reject opens a small form/modal asking admin to enter a rejection reason before confirming
+- Approved listings move to an "Approved" tab, rejected to a "Rejected" tab (with ability to re-review if needed)
+
+5. NOTIFICATIONS
+- When a listing is approved: notify the seller (in-app notification or email) — "Your listing '[item name]' has been approved and is now live!"
+- When a listing is rejected: notify the seller with the rejection reason — "Your listing '[item name]' was not approved. Reason: [reason]. You can edit and resubmit."
+
+6. ADMIN ROLE
+- Add an `is_admin` boolean field to the users table if not already present
+- On app startup or first login, ensure the user with email hambaallah@me.com has is_admin = true
+- Protect all /admin routes so any non-admin user gets redirected away

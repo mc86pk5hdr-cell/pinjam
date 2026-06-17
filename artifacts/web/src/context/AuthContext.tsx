@@ -23,10 +23,13 @@ export interface Profile {
   is_admin: boolean;
 }
 
+export const ADMIN_EMAIL = "hambaallah@me.com";
+
 interface AuthContextType {
   session: Session | null;
   user: User | null;
   profile: Profile | null;
+  isAdmin: boolean;
   loading: boolean;
   signUp: (email: string, password: string, fullName: string) => Promise<{ needsEmailConfirmation: boolean }>;
   signIn: (email: string, password: string) => Promise<void>;
@@ -64,6 +67,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .eq("id", u.id)
         .single();
 
+      const emailIsAdmin = (u.email ?? "").toLowerCase() === ADMIN_EMAIL;
+
       if (!data) {
         const fullName =
           u.user_metadata?.full_name ??
@@ -75,7 +80,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email: u.email,
           full_name: fullName,
           joined_date: new Date().toISOString(),
+          is_admin: emailIsAdmin,
         });
+      } else if (emailIsAdmin) {
+        // Ensure the designated admin account always has admin privileges
+        await supabase.from("profiles").update({ is_admin: true }).eq("id", u.id);
       }
       await fetchProfile(u.id);
     },
@@ -164,9 +173,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (user) await fetchProfile(user.id);
   };
 
+  const isAdmin =
+    (profile?.is_admin ?? false) ||
+    (user?.email ?? "").toLowerCase() === ADMIN_EMAIL;
+
   return (
     <AuthContext.Provider
-      value={{ session, user, profile, loading, signUp, signIn, signInWithMagicLink, signInWithGoogle, signOut, updateProfile, refreshProfile }}
+      value={{ session, user, profile, isAdmin, loading, signUp, signIn, signInWithMagicLink, signInWithGoogle, signOut, updateProfile, refreshProfile }}
     >
       {children}
     </AuthContext.Provider>

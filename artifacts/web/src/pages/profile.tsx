@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useLocation, Link } from "wouter";
 import { getStatesForCountry, getCitiesForState, COUNTRIES } from "@/lib/countries";
-import { Edit2, Check, Trash2, LogOut, Package, Star, Grid, Pencil } from "lucide-react";
+import { Edit2, Check, Trash2, LogOut, Package, Star, Grid, Pencil, Clock, AlertCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useListings } from "@/context/ListingsContext";
 import { Navbar } from "@/components/Navbar";
@@ -126,6 +126,28 @@ export default function ProfilePage() {
   };
 
   const inputCls = "w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30";
+
+  const moderationBadge = (status?: string) => {
+    if (status === "approved") {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400">
+          <Check className="w-3 h-3" /> Approved
+        </span>
+      );
+    }
+    if (status === "rejected") {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400">
+          <AlertCircle className="w-3 h-3" /> Rejected
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-500">
+        <Clock className="w-3 h-3" /> Under review
+      </span>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -326,55 +348,80 @@ export default function ProfilePage() {
           ) : (
             <div className="bg-card border border-card-border rounded-xl overflow-hidden divide-y divide-border">
               {myListings.map((listing) => (
-                <div key={listing.id} className="flex items-center gap-3 px-4 py-3">
-                  <div
-                    className="w-10 h-10 rounded-lg flex-shrink-0"
-                    style={{ backgroundColor: listing.imageColor + "22" }}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <Link href={`/listing/${listing.id}`}>
-                      <p className="text-sm font-medium text-foreground hover:text-primary transition-colors line-clamp-1 cursor-pointer">
-                        {listing.title}
-                      </p>
-                    </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {formatListingPrice(listing.rentalPrice, listing.rentalPricingType as RentalPricingType)}
-                      {" · "}
-                      <span className={`${listing.status === "available" ? "text-green-600" : "text-amber-600"}`}>
-                        {listing.status}
-                      </span>
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {deleteConfirmId === listing.id ? (
-                      <>
-                        <span className="text-xs text-muted-foreground">Delete?</span>
-                        <button onClick={() => setDeleteConfirmId(null)} className="text-xs text-muted-foreground hover:text-foreground">No</button>
-                        <button
-                          onClick={() => handleDelete(listing.id)}
-                          disabled={deleting === listing.id}
-                          className="text-xs text-destructive hover:underline font-medium"
-                        >
-                          {deleting === listing.id ? "…" : "Yes"}
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <Link href={`/listing/${listing.id}/edit`}>
-                          <button className="text-muted-foreground hover:text-primary transition-colors" title="Edit listing">
-                            <Pencil className="w-4 h-4" />
-                          </button>
+                <div key={listing.id} className="px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="w-10 h-10 rounded-lg flex-shrink-0"
+                      style={{ backgroundColor: listing.imageColor + "22" }}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Link href={`/listing/${listing.id}`}>
+                          <p className="text-sm font-medium text-foreground hover:text-primary transition-colors line-clamp-1 cursor-pointer">
+                            {listing.title}
+                          </p>
                         </Link>
-                        <button
-                          onClick={() => setDeleteConfirmId(listing.id)}
-                          className="text-muted-foreground hover:text-destructive transition-colors"
-                          title="Delete listing"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </>
-                    )}
+                        {moderationBadge(listing.moderationStatus)}
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {formatListingPrice(listing.rentalPrice, listing.rentalPricingType as RentalPricingType)}
+                        {" · "}
+                        <span className={`${listing.status === "available" ? "text-green-600" : "text-amber-600"}`}>
+                          {listing.status}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {deleteConfirmId === listing.id ? (
+                        <>
+                          <span className="text-xs text-muted-foreground">Delete?</span>
+                          <button onClick={() => setDeleteConfirmId(null)} className="text-xs text-muted-foreground hover:text-foreground">No</button>
+                          <button
+                            onClick={() => handleDelete(listing.id)}
+                            disabled={deleting === listing.id}
+                            className="text-xs text-destructive hover:underline font-medium"
+                          >
+                            {deleting === listing.id ? "…" : "Yes"}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <Link href={`/listing/${listing.id}/edit`}>
+                            <button className="text-muted-foreground hover:text-primary transition-colors" title="Edit listing">
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                          </Link>
+                          <button
+                            onClick={() => setDeleteConfirmId(listing.id)}
+                            className="text-muted-foreground hover:text-destructive transition-colors"
+                            title="Delete listing"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
+
+                  {listing.moderationStatus === "rejected" && (
+                    <div className="mt-2.5 bg-red-50 border border-red-200 dark:bg-red-500/10 dark:border-red-500/30 rounded-lg px-3 py-2.5">
+                      <p className="text-xs font-medium text-red-700 dark:text-red-400 flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                        This listing was rejected
+                      </p>
+                      {listing.rejectionReason && (
+                        <p className="text-xs text-red-600/90 dark:text-red-400/80 mt-1">
+                          Reason: {listing.rejectionReason}
+                        </p>
+                      )}
+                      <Link href={`/listing/${listing.id}/edit`}>
+                        <Button size="sm" variant="outline" className="mt-2 h-7 text-xs gap-1 border-red-300 text-red-700 hover:bg-red-100 dark:border-red-500/40 dark:text-red-400">
+                          <Pencil className="w-3 h-3" />
+                          Edit & resubmit
+                        </Button>
+                      </Link>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

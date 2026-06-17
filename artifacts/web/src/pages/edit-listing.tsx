@@ -66,7 +66,7 @@ export default function EditListingPage() {
     setSaving(true);
     setError("");
     try {
-      updateListing(listing.id, {
+      await updateListing(listing.id, {
         title: title.trim(),
         description: description.trim(),
         category,
@@ -76,7 +76,7 @@ export default function EditListingPage() {
         status,
       });
       setSaved(true);
-      setTimeout(() => navigate("/profile"), 1200);
+      setTimeout(() => navigate("/profile"), 1600);
     } catch (e: any) {
       setError(e.message ?? "Failed to save changes");
     } finally {
@@ -214,9 +214,9 @@ export default function EditListingPage() {
           )}
 
           {saved ? (
-            <div className="bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 text-sm font-medium flex items-center gap-2">
+            <div className="bg-amber-50 border border-amber-200 text-amber-700 dark:bg-amber-500/10 dark:border-amber-500/30 dark:text-amber-500 rounded-xl px-4 py-3 text-sm font-medium flex items-center gap-2">
               <Check className="w-4 h-4" />
-              Changes saved! Redirecting to profile…
+              Changes saved! Your listing will be reviewed again before going live. Redirecting…
             </div>
           ) : (
             <Button onClick={handleSave} disabled={!isValid || saving} size="lg" className="w-full gap-2">

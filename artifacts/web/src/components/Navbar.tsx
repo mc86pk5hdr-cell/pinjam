@@ -1,9 +1,10 @@
 import { Link, useLocation } from "wouter";
-import { Search, Heart, Package, MessageCircle, User, Plus, X, Compass } from "lucide-react";
+import { Search, Heart, Package, MessageCircle, User, Plus, X, Compass, ShieldCheck } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { CompleteProfileModal } from "@/components/CompleteProfileModal";
+import { NotificationBell } from "@/components/NotificationBell";
 import { isProfileComplete, missingProfileFields } from "@/lib/profileUtils";
 
 interface NavbarProps {
@@ -13,7 +14,7 @@ interface NavbarProps {
 
 export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
   const [location, navigate] = useLocation();
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, isAdmin, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const [localSearch, setLocalSearch] = useState(searchValue);
@@ -124,6 +125,9 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
           List Item
         </Button>
 
+        {/* Notifications */}
+        {user && <NotificationBell />}
+
         {/* Auth */}
         {user ? (
           <div className="relative" ref={menuRef}>
@@ -148,6 +152,14 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
                     My Profile
                   </button>
                 </Link>
+                {isAdmin && (
+                  <Link href="/admin/listings">
+                    <button onClick={() => setMenuOpen(false)} className="w-full text-left px-3 py-2 text-sm hover:bg-muted transition flex items-center gap-2 text-primary">
+                      <ShieldCheck className="w-4 h-4" />
+                      Review Listings
+                    </button>
+                  </Link>
+                )}
                 <button
                   onClick={() => {
                     setMenuOpen(false);

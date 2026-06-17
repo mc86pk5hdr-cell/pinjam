@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
-import { Upload, X, Star, ChevronLeft, ChevronRight, Check, MapPin, Pencil, Info } from "lucide-react";
+import { Upload, X, Star, ChevronLeft, ChevronRight, Check, MapPin, Pencil, Info, Clock } from "lucide-react";
 import { ALL_CATEGORIES, PRICING_TYPES } from "@workspace/shared";
 import type { RentalPricingType } from "@workspace/shared";
 import { useListings } from "@/context/ListingsContext";
@@ -73,6 +73,7 @@ export default function AddListingPage() {
   const [price, setPrice] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showLocationModal, setShowLocationModal] = useState(false);
@@ -181,7 +182,7 @@ export default function AddListingPage() {
       }));
 
       const catDef = ALL_CATEGORIES.find((c) => c.slug === category);
-      const listingId = await addListing(
+      const listingId: string = await addListing(
         {
           title: title.trim(),
           description: description.trim(),
@@ -206,7 +207,7 @@ export default function AddListingPage() {
         });
       } catch {}
 
-      navigate(`/listing/${listingId}`);
+      setSubmitted(true);
     } catch (err: any) {
       if (Array.isArray(err?.missingFields) && err.missingFields.length > 0) {
         setMissingFields(err.missingFields);
@@ -218,6 +219,33 @@ export default function AddListingPage() {
       setSubmitting(false);
     }
   };
+
+  if (submitted) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Navbar />
+        <div className="max-w-md mx-auto px-4 py-16 text-center">
+          <div className="w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-500/15 flex items-center justify-center mx-auto mb-5">
+            <Clock className="w-8 h-8 text-amber-600 dark:text-amber-500" />
+          </div>
+          <h1 className="text-2xl font-bold text-foreground mb-2">Listing under review</h1>
+          <p className="text-sm text-muted-foreground leading-relaxed mb-8">
+            Thanks for posting! Our team reviews every new listing before it goes
+            live. You'll get a notification once it's approved — usually within a
+            few hours. You can track its status anytime in your profile.
+          </p>
+          <div className="flex flex-col gap-2.5">
+            <Button onClick={() => navigate("/profile")} size="lg" className="w-full">
+              View my listings
+            </Button>
+            <Button variant="outline" onClick={() => navigate("/")} size="lg" className="w-full">
+              Back to explore
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">

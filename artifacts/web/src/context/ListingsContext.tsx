@@ -27,6 +27,8 @@ interface ListingApiRow {
   ownerId: string;
   ownerName: string;
   status: string;
+  moderationStatus?: string;
+  rejectionReason?: string | null;
   rating: number | string;
   reviewCount: number | string;
   createdAt: number;
@@ -49,8 +51,9 @@ interface ListingsContextType {
   updateListing: (
     id: string,
     updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "location" | "status">>
-  ) => void;
+  ) => Promise<void>;
   deleteListing: (id: string) => Promise<void>;
+  refreshMyListings: () => Promise<void>;
   addRental: (rental: Omit<Rental, "id" | "createdAt">) => void;
   toggleSaved: (id: string) => void;
   isSaved: (id: string) => boolean;
@@ -66,6 +69,8 @@ function normalizeApiListing(raw: ListingApiRow): Listing {
     ...raw,
     category: normalizeCategorySlug(raw.category),
     rentalPrice: Number(raw.rentalPrice),
+    moderationStatus: (raw.moderationStatus ?? "approved") as Listing["moderationStatus"],
+    rejectionReason: raw.rejectionReason ?? null,
     rating: Number(raw.rating ?? 0),
     reviewCount: Number(raw.reviewCount ?? 0),
     images: raw.images ?? [],
@@ -77,6 +82,7 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
   const currentUserId = user?.id ?? "";
 
   const [listings, setListings] = useState<Listing[]>([]);
+  const [myListings, setMyListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [myRentals, setMyRentals] = useState<Rental[]>(() => {
@@ -112,9 +118,35 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const fetchMyListings = useCallback(async () => {
+    if (!currentUserId) {
+      setMyListings([]);
+      return;
+    }
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        setMyListings([]);
+        return;
+      }
+      const res = await fetch(apiUrl("/listings/mine"), {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (!res.ok) throw new Error("Failed to fetch my listings");
+      const data = await res.json();
+      setMyListings((data.listings ?? []).map(normalizeApiListing));
+    } catch (err) {
+      console.error("ListingsContext: failed to load my listings", err);
+    }
+  }, [currentUserId]);
+
   useEffect(() => {
     fetchListings();
   }, [fetchListings]);
+
+  useEffect(() => {
+    fetchMyListings();
+  }, [fetchMyListings]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(myRentals));
@@ -128,8 +160,6 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
       setSavedIds([]);
     }
   }, [currentUserId]);
-
-  const myListings = listings.filter((l) => l.ownerId === currentUserId);
 
   const addListing = useCallback(
     async (
@@ -158,18 +188,40 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
 
       const { listing } = await res.json();
       const normalized = normalizeApiListing(listing);
-      setListings((prev) => [normalized, ...prev]);
+      // New listings are pending moderation: keep out of the public array,
+      // but surface in the owner's "my listings" view immediately.
+      setMyListings((prev) => [normalized, ...prev]);
       return normalized.id;
     },
     [currentUserId, profile?.full_name, user?.email]
   );
 
   const updateListing = useCallback(
-    (
+    async (
       id: string,
       updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "location" | "status">>
     ) => {
-      setListings((prev) => prev.map((l) => (l.id === id ? { ...l, ...updates } : l)));
+      const { data: { session } } = await supabase.auth.getSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
+
+      const res = await fetch(apiUrl(`/listings/${id}`), {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify(updates),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? "Failed to update listing");
+      }
+
+      const { listing } = await res.json();
+      const normalized = normalizeApiListing(listing);
+      // Edited listings revert to pending, so drop them from the public array
+      // until re-approved and update the owner's view.
+      setListings((prev) => prev.filter((l) => l.id !== id));
+      setMyListings((prev) => prev.map((l) => (l.id === id ? normalized : l)));
     },
     []
   );
@@ -184,6 +236,7 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
       throw new Error("Failed to delete listing");
     }
     setListings((prev) => prev.filter((l) => l.id !== id));
+    setMyListings((prev) => prev.filter((l) => l.id !== id));
   }, []);
 
   const addRental = useCallback((data: Omit<Rental, "id" | "createdAt">) => {
@@ -205,8 +258,12 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
 
   const isSaved = useCallback((id: string) => savedIds.includes(id), [savedIds]);
   const getSavedListings = useCallback(() => listings.filter((l) => savedIds.includes(l.id)), [listings, savedIds]);
-  const getListingById = useCallback((id: string) => listings.find((l) => l.id === id), [listings]);
+  const getListingById = useCallback(
+    (id: string) => listings.find((l) => l.id === id) ?? myListings.find((l) => l.id === id),
+    [listings, myListings]
+  );
   const refreshListings = useCallback(() => fetchListings(), [fetchListings]);
+  const refreshMyListings = useCallback(() => fetchMyListings(), [fetchMyListings]);
 
   return (
     <ListingsContext.Provider
@@ -219,6 +276,7 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
         addListing,
         updateListing,
         deleteListing,
+        refreshMyListings,
         addRental,
         toggleSaved,
         isSaved,

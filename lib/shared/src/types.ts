@@ -4,6 +4,8 @@ export type Category = string;
 
 export type ListingStatus = "available" | "rented" | "pending";
 
+export type ModerationStatus = "pending" | "approved" | "rejected";
+
 export interface ListingImage {
   id?: string;
   localUri?: string;
@@ -28,6 +30,8 @@ export interface Listing {
   ownerId: string;
   ownerName: string;
   status: ListingStatus;
+  moderationStatus: ModerationStatus;
+  rejectionReason?: string | null;
   createdAt: number;
   rating: number;
   reviewCount: number;

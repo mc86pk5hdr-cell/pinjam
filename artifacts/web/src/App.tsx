@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/context/AuthContext";
 import { ListingsProvider } from "@/context/ListingsContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { AdminRoute } from "@/components/AdminRoute";
 import NotFound from "@/pages/not-found";
 
 import ExplorePage from "@/pages/explore";
@@ -18,6 +19,7 @@ import MessagesPage from "@/pages/messages";
 import ProfilePage from "@/pages/profile";
 import AddListingPage from "@/pages/add-listing";
 import EditListingPage from "@/pages/edit-listing";
+import AdminListingsPage from "@/pages/admin-listings";
 
 const queryClient = new QueryClient();
 
@@ -46,6 +48,9 @@ function Router() {
       </Route>
       <Route path="/listing/:id/edit">
         <ProtectedRoute><EditListingPage /></ProtectedRoute>
+      </Route>
+      <Route path="/admin/listings">
+        <AdminRoute><AdminListingsPage /></AdminRoute>
       </Route>
       <Route component={NotFound} />
     </Switch>
