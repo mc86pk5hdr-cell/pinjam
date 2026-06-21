@@ -3,6 +3,7 @@ import { Star, MapPin } from "lucide-react";
 import { getCategoryDef, formatListingPrice } from "@workspace/shared";
 import type { Listing } from "@/context/ListingsContext";
 import { imageUrl } from "@/lib/api";
+import { itemStatusBadge, itemStatusLabel } from "@/lib/itemStatus";
 
 interface ListingCardProps {
   listing: Listing;
@@ -45,8 +46,8 @@ export function ListingCard({ listing }: ListingCardProps) {
           </div>
           {/* Status badge */}
           {listing.status !== "available" && (
-            <div className="absolute top-2 left-2 bg-black/60 text-white text-xs font-medium px-2 py-0.5 rounded-full capitalize">
-              {listing.status}
+            <div className={`absolute top-2 left-2 text-xs font-medium px-2 py-0.5 rounded-full ${itemStatusBadge(listing.status)}`}>
+              {itemStatusLabel(listing.status)}
             </div>
           )}
         </div>

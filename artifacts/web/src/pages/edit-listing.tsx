@@ -22,7 +22,9 @@ export default function EditListingPage() {
   const [location, setLocation] = useState(listing?.location ?? "");
   const [pricingType, setPricingType] = useState<RentalPricingType>((listing?.rentalPricingType as RentalPricingType) ?? "daily");
   const [price, setPrice] = useState(String(listing?.rentalPrice ?? ""));
-  const [status, setStatus] = useState<"available" | "rented" | "pending">(listing?.status ?? "available");
+  const [replacementValue, setReplacementValue] = useState(
+    listing?.replacementValue != null ? String(listing.replacementValue) : ""
+  );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
@@ -72,8 +74,11 @@ export default function EditListingPage() {
         category,
         rentalPricingType: pricingType,
         rentalPrice: parseFloat(price),
+        replacementValue:
+          replacementValue.trim() !== "" && parseFloat(replacementValue) > 0
+            ? parseFloat(replacementValue)
+            : null,
         location: location.trim(),
-        status,
       });
       setSaved(true);
       setTimeout(() => navigate("/profile"), 1600);
@@ -151,18 +156,6 @@ export default function EditListingPage() {
               />
             </div>
 
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Status</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as "available" | "rented" | "pending")}
-                className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-              >
-                <option value="available">Available</option>
-                <option value="pending">Pending</option>
-                <option value="rented">Rented</option>
-              </select>
-            </div>
           </div>
 
           {/* Pricing */}
@@ -204,6 +197,27 @@ export default function EditListingPage() {
                   className="w-full text-sm pl-7 pr-4 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                Replacement value <span className="text-muted-foreground/70">(optional)</span>
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium">$</span>
+                <input
+                  type="number"
+                  value={replacementValue}
+                  onChange={(e) => setReplacementValue(e.target.value)}
+                  placeholder="0.00"
+                  min="0"
+                  step="0.01"
+                  className="w-full text-sm pl-7 pr-4 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                The item's full value. Late fees never exceed this amount.
+              </p>
             </div>
           </div>
 

@@ -1,0 +1,2 @@
+- [api-server constraints](api-server-constraints.md) — api-server bundle cannot import @workspace/shared; mirror rental constants/types locally and keep them in sync.
+- [rental late-fee freezing](rental-late-fee.md) — once a booking is "returned", late fee freezes at returnedAt; both booking and listing serializers must agree.

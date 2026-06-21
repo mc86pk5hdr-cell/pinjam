@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { normalizeCategorySlug } from "@workspace/shared";
-import type { Listing, Rental } from "@workspace/shared";
+import type { Listing, Rental, ActiveBookingSummary } from "@workspace/shared";
 import { apiUrl } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -22,6 +22,7 @@ interface ListingApiRow {
   subcategory?: string;
   rentalPricingType: string;
   rentalPrice: number | string;
+  replacementValue?: number | string | null;
   location: string;
   imageColor: string;
   ownerId: string;
@@ -33,6 +34,7 @@ interface ListingApiRow {
   reviewCount: number | string;
   createdAt: number;
   images?: ListingImage[];
+  activeBooking?: ActiveBookingSummary | null;
 }
 
 const STORAGE_KEY_RENTALS = "pinjam_web_rentals";
@@ -50,7 +52,7 @@ interface ListingsContextType {
   ) => Promise<string>;
   updateListing: (
     id: string,
-    updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "location" | "status">>
+    updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "replacementValue" | "location" | "status">>
   ) => Promise<void>;
   deleteListing: (id: string) => Promise<void>;
   refreshMyListings: () => Promise<void>;
@@ -69,6 +71,9 @@ function normalizeApiListing(raw: ListingApiRow): Listing {
     ...raw,
     category: normalizeCategorySlug(raw.category),
     rentalPrice: Number(raw.rentalPrice),
+    replacementValue:
+      raw.replacementValue != null ? Number(raw.replacementValue) : null,
+    activeBooking: raw.activeBooking ?? null,
     moderationStatus: (raw.moderationStatus ?? "approved") as Listing["moderationStatus"],
     rejectionReason: raw.rejectionReason ?? null,
     rating: Number(raw.rating ?? 0),

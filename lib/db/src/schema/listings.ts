@@ -12,7 +12,12 @@ export const listingsTable = pgTable("listings", {
   imageColor: text("image_color").notNull().default("#6366F1"),
   ownerId: text("owner_id").notNull(),
   ownerName: text("owner_name").notNull(),
+  // Item lifecycle status (single source of truth). One of:
+  // available | reserved | rented_out | due_soon | overdue | return_pending | unavailable | lost_damaged
+  // Date-dependent values (reserved/rented_out/due_soon/overdue) are recomputed at read-time from the active booking dates.
   status: text("status").notNull().default("available"),
+  // Replacement value of the item, used to cap cumulative late fees. Null = no cap.
+  replacementValue: numeric("replacement_value", { precision: 10, scale: 2 }),
   moderationStatus: text("moderation_status").notNull().default("pending"),
   rejectionReason: text("rejection_reason"),
   rating: numeric("rating", { precision: 3, scale: 2 }).notNull().default("0"),

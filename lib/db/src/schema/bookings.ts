@@ -16,8 +16,12 @@ export const bookingsTable = pgTable("bookings", {
   rentalPrice: numeric("rental_price", { precision: 10, scale: 2 }),
   totalAmount: numeric("total_amount", { precision: 10, scale: 2 }).notNull(),
   currency: text("currency").notNull().default("USD"),
-  // status: pending_payment | confirmed | cancelled | expired | failed
+  // status: pending_payment | confirmed (paid, active) | returned (renter marked, awaiting verify) | closed (lister verified) | cancelled | expired | failed
   status: text("status").notNull().default("pending_payment"),
+  // Cumulative late fee, finalized when the lister confirms return. Computed live for display.
+  lateFee: numeric("late_fee", { precision: 10, scale: 2 }).notNull().default("0"),
+  returnedAt: timestamp("returned_at", { withTimezone: true }),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
   paymentReference: text("payment_reference"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

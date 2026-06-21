@@ -6,8 +6,23 @@ import { useAuth } from "@/context/AuthContext";
 import { useListings } from "@/context/ListingsContext";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
+import { Countdown } from "@/components/Countdown";
+import { itemStatusBadge, itemStatusLabel } from "@/lib/itemStatus";
+import { apiUrl } from "@/lib/api";
+import { supabase } from "@/lib/supabase";
 import { formatListingPrice } from "@workspace/shared";
 import type { RentalPricingType } from "@workspace/shared";
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const headers: Record<string, string> = {};
+  if (session?.access_token) {
+    headers["Authorization"] = `Bearer ${session.access_token}`;
+  }
+  return headers;
+}
 
 function resolveStateIso(countryName: string, stateName: string): string {
   if (!stateName) return "";
@@ -18,8 +33,57 @@ function resolveStateIso(countryName: string, stateName: string): string {
 
 export default function ProfilePage() {
   const { user, profile, signOut, updateProfile } = useAuth();
-  const { myListings, myRentals, deleteListing } = useListings();
+  const { myListings, myRentals, deleteListing, refreshMyListings, refreshListings } = useListings();
   const [, navigate] = useLocation();
+
+  const [listingActionId, setListingActionId] = useState<string | null>(null);
+  const [listingActionError, setListingActionError] = useState<string | null>(null);
+
+  const setListingStatus = async (
+    listingId: string,
+    status: "available" | "unavailable" | "lost_damaged"
+  ) => {
+    setListingActionError(null);
+    setListingActionId(listingId);
+    try {
+      const headers = await authHeaders();
+      const r = await fetch(apiUrl(`/listings/${listingId}/status`), {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        throw new Error(err.error ?? "Could not update status");
+      }
+      await Promise.all([refreshMyListings(), refreshListings()]);
+    } catch (e: any) {
+      setListingActionError(e.message ?? "Could not update status");
+    } finally {
+      setListingActionId(null);
+    }
+  };
+
+  const confirmReturn = async (bookingId: string) => {
+    setListingActionError(null);
+    setListingActionId(bookingId);
+    try {
+      const headers = await authHeaders();
+      const r = await fetch(apiUrl(`/bookings/${bookingId}/confirm-return`), {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        throw new Error(err.error ?? "Could not confirm return");
+      }
+      await Promise.all([refreshMyListings(), refreshListings()]);
+    } catch (e: any) {
+      setListingActionError(e.message ?? "Could not confirm return");
+    } finally {
+      setListingActionId(null);
+    }
+  };
 
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(profile?.full_name ?? "");
@@ -363,11 +427,14 @@ export default function ProfilePage() {
                         </Link>
                         {moderationBadge(listing.moderationStatus)}
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {formatListingPrice(listing.rentalPrice, listing.rentalPricingType as RentalPricingType)}
-                        {" · "}
-                        <span className={`${listing.status === "available" ? "text-green-600" : "text-amber-600"}`}>
-                          {listing.status}
+                      <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5 flex-wrap">
+                        <span>
+                          {formatListingPrice(listing.rentalPrice, listing.rentalPricingType as RentalPricingType)}
+                        </span>
+                        <span
+                          className={`text-xs font-medium px-2 py-0.5 rounded-full ${itemStatusBadge(listing.status)}`}
+                        >
+                          {itemStatusLabel(listing.status)}
                         </span>
                       </p>
                     </div>
@@ -402,6 +469,75 @@ export default function ProfilePage() {
                       )}
                     </div>
                   </div>
+
+                  {/* Active rental: live countdown + verify return */}
+                  {listing.activeBooking && (
+                    <div className="mt-2.5 bg-muted/40 border border-border rounded-lg px-3 py-2.5 space-y-2">
+                      <Countdown
+                        dueDate={listing.activeBooking.endDate}
+                        totalAmount={listing.activeBooking.totalAmount}
+                        replacementValue={listing.replacementValue}
+                      />
+                      {listing.activeBooking.lateFee > 0 && (
+                        <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                          Accrued late fee: ${listing.activeBooking.lateFee.toFixed(2)}
+                        </p>
+                      )}
+                      {listing.status === "return_pending" && (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs text-purple-600 dark:text-purple-400">
+                            Renter marked this returned.
+                          </span>
+                          <Button
+                            size="sm"
+                            className="h-7 text-xs"
+                            disabled={listingActionId === listing.activeBooking.id}
+                            onClick={() => confirmReturn(listing.activeBooking!.id)}
+                          >
+                            {listingActionId === listing.activeBooking.id ? "…" : "Confirm return"}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Manual availability controls (only when not actively rented) */}
+                  {!listing.activeBooking &&
+                    listing.moderationStatus === "approved" && (
+                      <div className="mt-2 flex items-center gap-2 flex-wrap">
+                        {listing.status !== "available" && (
+                          <button
+                            onClick={() => setListingStatus(listing.id, "available")}
+                            disabled={listingActionId === listing.id}
+                            className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted text-green-700 dark:text-green-400"
+                          >
+                            Mark available
+                          </button>
+                        )}
+                        {listing.status !== "unavailable" && (
+                          <button
+                            onClick={() => setListingStatus(listing.id, "unavailable")}
+                            disabled={listingActionId === listing.id}
+                            className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted text-muted-foreground"
+                          >
+                            Mark unavailable
+                          </button>
+                        )}
+                        {listing.status !== "lost_damaged" && (
+                          <button
+                            onClick={() => setListingStatus(listing.id, "lost_damaged")}
+                            disabled={listingActionId === listing.id}
+                            className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted text-red-700 dark:text-red-400"
+                          >
+                            Mark lost/damaged
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                  {listingActionError && listingActionId === null && (
+                    <p className="mt-1.5 text-xs text-destructive">{listingActionError}</p>
+                  )}
 
                   {listing.moderationStatus === "rejected" && (
                     <div className="mt-2.5 bg-red-50 border border-red-200 dark:bg-red-500/10 dark:border-red-500/30 rounded-lg px-3 py-2.5">

@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
-import { Package } from "lucide-react";
+import { Package, CheckCircle2, X } from "lucide-react";
 import { useListings } from "@/context/ListingsContext";
 import { useAuth } from "@/context/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
+import { Countdown } from "@/components/Countdown";
+import { itemStatusBadge, itemStatusLabel } from "@/lib/itemStatus";
 import { apiUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 
@@ -20,95 +22,241 @@ interface ApiBooking {
   pricePerDay: string;
   totalAmount: string;
   currency: string;
-  status: "pending_payment" | "confirmed" | "expired" | "cancelled";
+  status:
+    | "pending_payment"
+    | "confirmed"
+    | "returned"
+    | "closed"
+    | "expired"
+    | "cancelled";
+  itemStatus: string | null;
+  lateFee: number;
+  replacementValue: number | null;
   createdAt: string;
 }
 
-const STATUS_COLORS: Record<string, string> = {
+const BOOKING_STATUS_COLORS: Record<string, string> = {
   pending_payment: "bg-yellow-100 text-yellow-700",
-  confirmed: "bg-green-100 text-green-700",
   expired: "bg-gray-100 text-gray-500",
   cancelled: "bg-red-100 text-red-700",
+  closed: "bg-gray-100 text-gray-600",
   active: "bg-green-100 text-green-700",
   completed: "bg-gray-100 text-gray-600",
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  pending_payment: "Pending",
-  confirmed: "Confirmed",
+const BOOKING_STATUS_LABELS: Record<string, string> = {
+  pending_payment: "Pending Payment",
   expired: "Expired",
   cancelled: "Cancelled",
+  closed: "Completed",
   active: "Active",
   completed: "Completed",
 };
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const headers: Record<string, string> = {};
+  if (session?.access_token) {
+    headers["Authorization"] = `Bearer ${session.access_token}`;
+  }
+  return headers;
+}
 
 export default function RentalsPage() {
   const { user } = useAuth();
   const { myRentals, getListingById } = useListings();
   const [apiBookings, setApiBookings] = useState<ApiBooking[]>([]);
   const [loadingApi, setLoadingApi] = useState(false);
+  const [actionId, setActionId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [paymentSuccess, setPaymentSuccess] = useState<ApiBooking | null>(null);
   const [showBookedBanner, setShowBookedBanner] = useState(() =>
     new URLSearchParams(window.location.search).get("booked") === "1"
   );
 
+  const fetchBookings = useCallback(async () => {
+    if (!user) return;
+    const headers = await authHeaders();
+    const r = await fetch(apiUrl(`/bookings?renterId=${user.id}`), { headers });
+    const data = await r.json();
+    if (data?.bookings && Array.isArray(data.bookings)) {
+      setApiBookings(data.bookings);
+    }
+  }, [user]);
+
   useEffect(() => {
     if (!user) return;
     setLoadingApi(true);
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const headers: Record<string, string> = {};
-      if (session?.access_token) {
-        headers["Authorization"] = `Bearer ${session.access_token}`;
-      }
-      return fetch(apiUrl(`/bookings?renterId=${user.id}`), { headers });
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.bookings && Array.isArray(data.bookings)) {
-          setApiBookings(data.bookings);
-        }
-      })
+    fetchBookings()
       .catch(() => {})
       .finally(() => setLoadingApi(false));
-  }, [user]);
+  }, [user, fetchBookings]);
+
+  const handlePay = async (booking: ApiBooking) => {
+    setActionError(null);
+    setActionId(booking.id);
+    try {
+      const headers = await authHeaders();
+      const r = await fetch(apiUrl("/payments/pay"), {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId: booking.id }),
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        throw new Error(err.error ?? "Payment failed");
+      }
+      setPaymentSuccess(booking);
+      await fetchBookings();
+    } catch (e: any) {
+      setActionError(e.message ?? "Payment failed");
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const handleReturn = async (booking: ApiBooking) => {
+    setActionError(null);
+    setActionId(booking.id);
+    try {
+      const headers = await authHeaders();
+      const r = await fetch(apiUrl(`/bookings/${booking.id}/return`), {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        throw new Error(err.error ?? "Could not mark as returned");
+      }
+      await fetchBookings();
+    } catch (e: any) {
+      setActionError(e.message ?? "Could not mark as returned");
+    } finally {
+      setActionId(null);
+    }
+  };
 
   const useApiData = user !== null;
   const displayBookings = useApiData ? apiBookings : [];
   const displayRentals = useApiData ? [] : myRentals;
 
-  const activeBookings = displayBookings.filter((b) => b.status === "confirmed" || b.status === "pending_payment");
-  const pastBookings = displayBookings.filter((b) => b.status === "expired" || b.status === "cancelled");
+  const activeBookings = displayBookings.filter((b) =>
+    ["pending_payment", "confirmed", "returned"].includes(b.status)
+  );
+  const pastBookings = displayBookings.filter((b) =>
+    ["expired", "cancelled", "closed"].includes(b.status)
+  );
   const activeRentals = displayRentals.filter((r) => r.status === "active");
   const pastRentals = displayRentals.filter((r) => r.status !== "active");
 
   const totalCount = displayBookings.length + displayRentals.length;
   const isEmpty = totalCount === 0 && !loadingApi;
 
-  const ApiBookingCard = ({ booking }: { booking: ApiBooking }) => (
-    <div className="bg-card border border-card-border rounded-xl p-4 flex gap-4">
-      <div className="w-14 h-14 rounded-xl flex-shrink-0 flex items-center justify-center text-2xl bg-primary/10">
-        📦
+  const ApiBookingCard = ({ booking }: { booking: ApiBooking }) => {
+    const dueDate = new Date(booking.endDate).getTime();
+    const isActiveRental =
+      booking.status === "confirmed" && booking.itemStatus != null;
+    const badgeStatus = booking.itemStatus ?? booking.status;
+    const badgeClass =
+      booking.itemStatus != null
+        ? itemStatusBadge(booking.itemStatus)
+        : BOOKING_STATUS_COLORS[booking.status] ?? "bg-muted text-muted-foreground";
+    const badgeLabel =
+      booking.itemStatus != null
+        ? itemStatusLabel(booking.itemStatus)
+        : BOOKING_STATUS_LABELS[booking.status] ?? booking.status;
+
+    return (
+      <div className="bg-card border border-card-border rounded-xl p-4 flex gap-4">
+        <div className="w-14 h-14 rounded-xl flex-shrink-0 flex items-center justify-center text-2xl bg-primary/10">
+          📦
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="text-sm font-semibold text-foreground line-clamp-1">
+              {booking.listingTitle}
+            </h3>
+            <span
+              className={`text-xs font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${badgeClass}`}
+            >
+              {badgeLabel}
+            </span>
+          </div>
+          <div className="flex items-center gap-4 mt-1.5 text-xs text-muted-foreground">
+            <span>
+              {new Date(booking.startDate).toLocaleDateString()} –{" "}
+              {new Date(booking.endDate).toLocaleDateString()}
+            </span>
+            <span className="font-medium text-foreground">
+              ${parseFloat(booking.totalAmount).toFixed(2)}
+            </span>
+          </div>
+
+          {/* Live countdown for active rentals */}
+          {isActiveRental && (
+            <div className="mt-2">
+              <Countdown
+                dueDate={dueDate}
+                totalAmount={parseFloat(booking.totalAmount)}
+                replacementValue={booking.replacementValue}
+              />
+            </div>
+          )}
+
+          {/* Late fee summary (returned / closed) */}
+          {booking.lateFee > 0 &&
+            (booking.status === "returned" || booking.status === "closed") && (
+              <p className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
+                Late fee: ${booking.lateFee.toFixed(2)}
+              </p>
+            )}
+
+          {booking.status === "returned" && (
+            <p className="mt-1.5 text-xs text-purple-600 dark:text-purple-400">
+              Awaiting lister verification…
+            </p>
+          )}
+
+          <div className="flex items-center gap-3 mt-2 flex-wrap">
+            <Link href={`/listing/${booking.listingId}`}>
+              <button className="text-xs text-primary hover:underline">
+                View listing →
+              </button>
+            </Link>
+
+            {booking.status === "pending_payment" && (
+              <Button
+                size="sm"
+                className="h-7 text-xs"
+                disabled={actionId === booking.id}
+                onClick={() => handlePay(booking)}
+              >
+                {actionId === booking.id ? "Processing…" : "Make Payment"}
+              </Button>
+            )}
+
+            {booking.status === "confirmed" && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                disabled={actionId === booking.id}
+                onClick={() => handleReturn(booking)}
+              >
+                {actionId === booking.id ? "…" : "Mark as returned"}
+              </Button>
+            )}
+          </div>
+
+          {actionError && actionId === null && (
+            <p className="mt-1.5 text-xs text-destructive">{actionError}</p>
+          )}
+        </div>
       </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="text-sm font-semibold text-foreground line-clamp-1">{booking.listingTitle}</h3>
-          <span className={`text-xs font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${STATUS_COLORS[booking.status] ?? "bg-muted text-muted-foreground"}`}>
-            {STATUS_LABELS[booking.status] ?? booking.status}
-          </span>
-        </div>
-        <div className="flex items-center gap-4 mt-1.5 text-xs text-muted-foreground">
-          <span>
-            {new Date(booking.startDate).toLocaleDateString()} – {new Date(booking.endDate).toLocaleDateString()}
-          </span>
-          <span className="font-medium text-foreground">${parseFloat(booking.totalAmount).toFixed(2)}</span>
-        </div>
-        <div className="flex items-center gap-3 mt-2">
-          <Link href={`/listing/${booking.listingId}`}>
-            <button className="text-xs text-primary hover:underline">View listing →</button>
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
+    );
+  };
 
   const LocalRentalCard = ({ rental }: { rental: (typeof myRentals)[number] }) => {
     const listing = getListingById(rental.listingId);
@@ -123,8 +271,8 @@ export default function RentalsPage() {
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <h3 className="text-sm font-semibold text-foreground line-clamp-1">{rental.listingTitle}</h3>
-            <span className={`text-xs font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${STATUS_COLORS[rental.status] ?? "bg-muted text-muted-foreground"}`}>
-              {STATUS_LABELS[rental.status] ?? rental.status}
+            <span className={`text-xs font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${BOOKING_STATUS_COLORS[rental.status] ?? "bg-muted text-muted-foreground"}`}>
+              {BOOKING_STATUS_LABELS[rental.status] ?? rental.status}
             </span>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">From {rental.ownerName}</p>
@@ -145,10 +293,39 @@ export default function RentalsPage() {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
+
+      {/* Payment success overlay */}
+      {paymentSuccess && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="bg-card border border-card-border rounded-2xl p-8 max-w-sm w-full text-center relative">
+            <button
+              onClick={() => setPaymentSuccess(null)}
+              className="absolute top-3 right-3 text-muted-foreground hover:text-foreground"
+              aria-label="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <div className="w-16 h-16 rounded-full bg-green-100 dark:bg-green-500/15 flex items-center justify-center mx-auto mb-4">
+              <CheckCircle2 className="w-9 h-9 text-green-600 dark:text-green-400" />
+            </div>
+            <h2 className="text-xl font-bold text-foreground mb-1">Payment successful!</h2>
+            <p className="text-sm text-muted-foreground mb-1">
+              {paymentSuccess.listingTitle}
+            </p>
+            <p className="text-sm text-muted-foreground mb-5">
+              ${parseFloat(paymentSuccess.totalAmount).toFixed(2)} paid. Your item is now reserved.
+            </p>
+            <Button className="w-full" onClick={() => setPaymentSuccess(null)}>
+              Done
+            </Button>
+          </div>
+        </div>
+      )}
+
       <div className="max-w-3xl mx-auto px-4 py-6">
         {showBookedBanner && (
           <div className="mb-4 bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
-            <span className="text-sm font-medium">✅ Booking confirmed! Your rental is pending payment.</span>
+            <span className="text-sm font-medium">✅ Booking created! Make payment to confirm your rental.</span>
             <button onClick={() => setShowBookedBanner(false)} className="text-green-600 hover:text-green-800 text-xs font-medium flex-shrink-0">Dismiss</button>
           </div>
         )}
@@ -183,18 +360,11 @@ export default function RentalsPage() {
 
         {!loadingApi && totalCount > 0 && (
           <div className="space-y-6">
-            {activeBookings.length > 0 && (
+            {(activeBookings.length > 0 || activeRentals.length > 0) && (
               <section>
                 <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Active</h2>
                 <div className="space-y-3">
                   {activeBookings.map((b) => <ApiBookingCard key={b.id} booking={b} />)}
-                </div>
-              </section>
-            )}
-            {activeRentals.length > 0 && (
-              <section>
-                <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Active</h2>
-                <div className="space-y-3">
                   {activeRentals.map((r) => <LocalRentalCard key={r.id} rental={r} />)}
                 </div>
               </section>

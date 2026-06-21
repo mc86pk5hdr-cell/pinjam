@@ -2,9 +2,40 @@ import type { RentalPricingType } from "./pricing";
 
 export type Category = string;
 
-export type ListingStatus = "available" | "rented" | "pending";
+/**
+ * Item lifecycle status (single source of truth for an item's availability).
+ * Date-dependent values (reserved/rented_out/due_soon/overdue) are derived at
+ * read-time from the active booking's start and due dates.
+ */
+export type ItemStatus =
+  | "available"
+  | "reserved"
+  | "rented_out"
+  | "due_soon"
+  | "overdue"
+  | "return_pending"
+  | "unavailable"
+  | "lost_damaged";
+
+export type ListingStatus = ItemStatus;
 
 export type ModerationStatus = "pending" | "approved" | "rejected";
+
+export const ITEM_STATUS_LABELS: Record<ItemStatus, string> = {
+  available: "Available",
+  reserved: "Reserved",
+  rented_out: "Rented Out",
+  due_soon: "Due Soon",
+  overdue: "Overdue",
+  return_pending: "Return Pending Verification",
+  unavailable: "Unavailable",
+  lost_damaged: "Lost/Damaged",
+};
+
+/** Late-fee / grace-period constants (days). */
+export const RENTAL_GRACE_DAYS = 3;
+export const RENTAL_DUE_SOON_DAYS = 3;
+export const RENTAL_LATE_FEE_RATE = 0.1;
 
 export interface ListingImage {
   id?: string;
@@ -12,6 +43,16 @@ export interface ListingImage {
   objectPath: string;
   isCover: boolean;
   sortOrder: number;
+}
+
+export interface ActiveBookingSummary {
+  id: string;
+  renterId: string;
+  startDate: number;
+  /** Due date (= booking end date). */
+  endDate: number;
+  totalAmount: number;
+  lateFee: number;
 }
 
 export interface Listing {
@@ -22,6 +63,8 @@ export interface Listing {
   subcategory?: string;
   rentalPricingType: RentalPricingType;
   rentalPrice: number;
+  /** Replacement value of the item; caps cumulative late fees. */
+  replacementValue?: number | null;
   /** @deprecated migrated to rentalPricingType + rentalPrice */
   pricePerDay?: number;
   location: string;
@@ -32,6 +75,8 @@ export interface Listing {
   status: ListingStatus;
   moderationStatus: ModerationStatus;
   rejectionReason?: string | null;
+  /** The active (paid, not yet closed) booking for this item, if any. */
+  activeBooking?: ActiveBookingSummary | null;
   createdAt: number;
   rating: number;
   reviewCount: number;

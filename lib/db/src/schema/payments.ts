@@ -17,11 +17,14 @@ export const paymentsTable = pgTable("payments", {
   authCode: text("auth_code"),
   amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
   currency: text("currency").notNull().default("USD"),
+  // method: cybersource | mock
+  method: text("method").notNull().default("cybersource"),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
   // Stored form fields (JSON, no secret key)
   formFieldsJson: text("form_fields_json"),
   // Raw Cybersource callback JSON for audit
   callbackPayload: text("callback_payload"),
-  // status: pending | accepted | review | declined | failed | cancelled
+  // status: pending | accepted | review | declined | failed | cancelled | paid (mock)
   status: text("status").notNull().default("pending"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })

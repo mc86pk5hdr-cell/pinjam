@@ -7,6 +7,7 @@ import {
   getCybersourceConfig,
   getBaseUrl,
 } from "../lib/cybersource";
+import { processPayment } from "../lib/payment";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -14,6 +15,86 @@ const router: IRouter = Router();
 function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 }
+
+async function getAuthedUserId(
+  authHeader: string | undefined
+): Promise<string | null> {
+  if (!authHeader?.startsWith("Bearer ")) return null;
+  const token = authHeader.slice(7);
+  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseKey) return null;
+  try {
+    const r = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: { Authorization: `Bearer ${token}`, apikey: supabaseKey },
+    });
+    if (!r.ok) return null;
+    const u = (await r.json()) as { id?: string };
+    return u.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// ─── POST /payments/pay ───────────────────────────────────────────────────────
+// One-click mock payment. No card fields, no verification. Behind processPayment
+// so the real CyberSource (Baiduri) gateway can be swapped in later.
+
+const PayBody = z.object({ bookingId: z.string().min(1) });
+
+router.post("/payments/pay", async (req, res): Promise<void> => {
+  const parsed = PayBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const authedUserId = await getAuthedUserId(req.headers.authorization);
+  if (!authedUserId) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
+  const [booking] = await db
+    .select()
+    .from(bookingsTable)
+    .where(eq(bookingsTable.id, parsed.data.bookingId));
+
+  if (!booking) {
+    res.status(404).json({ error: "Booking not found" });
+    return;
+  }
+
+  if (booking.renterId !== authedUserId) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
+  if (booking.status !== "pending_payment") {
+    res
+      .status(409)
+      .json({ error: `Booking cannot be paid (status: ${booking.status})` });
+    return;
+  }
+
+  if (new Date() > new Date(booking.expiresAt)) {
+    await db
+      .update(bookingsTable)
+      .set({ status: "expired" })
+      .where(eq(bookingsTable.id, booking.id));
+    res.status(410).json({
+      error: "Booking has expired. Please create a new booking.",
+    });
+    return;
+  }
+
+  const result = await processPayment(booking);
+  req.log.info(
+    { bookingId: booking.id, paymentId: result.paymentId },
+    "Mock payment processed"
+  );
+  res.json(result);
+});
 
 function escapeHtml(str: string): string {
   return str

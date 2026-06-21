@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
-import { and, eq, asc, ilike, or } from "drizzle-orm";
-import { db, listingImagesTable, listingsTable } from "@workspace/db";
+import { and, eq, asc, desc, ilike, or, inArray } from "drizzle-orm";
+import { db, listingImagesTable, listingsTable, bookingsTable } from "@workspace/db";
 import { z } from "zod";
 import { fetchProfileCompleteness } from "../lib/profileCheck";
+import { deriveItemStatus, computeLateFee } from "../lib/rental";
 
 const router: IRouter = Router();
 
@@ -40,8 +41,84 @@ async function getAuthedUser(
 
 type ListingRow = typeof listingsTable.$inferSelect;
 type ImageRow = typeof listingImagesTable.$inferSelect;
+type BookingRow = typeof bookingsTable.$inferSelect;
 
-function serializeListing(row: ListingRow, images: ImageRow[] = []) {
+interface ActiveBookingSummary {
+  id: string;
+  renterId: string;
+  startDate: number;
+  endDate: number;
+  totalAmount: number;
+  lateFee: number;
+}
+
+/**
+ * Fetch the active booking (paid & not yet closed) for each of the given
+ * listings, keyed by listingId. Used to derive read-time item status, countdown
+ * dates, and accrued late fees.
+ */
+async function fetchActiveBookings(
+  listingIds: string[]
+): Promise<Record<string, BookingRow>> {
+  const map: Record<string, BookingRow> = {};
+  if (listingIds.length === 0) return map;
+  const rows = await db
+    .select()
+    .from(bookingsTable)
+    .where(
+      and(
+        inArray(bookingsTable.listingId, listingIds),
+        inArray(bookingsTable.status, ["confirmed", "returned"])
+      )
+    )
+    .orderBy(desc(bookingsTable.createdAt));
+  for (const b of rows) {
+    if (!map[b.listingId]) map[b.listingId] = b; // most recent wins
+  }
+  return map;
+}
+
+function serializeListing(
+  row: ListingRow,
+  images: ImageRow[] = [],
+  activeBooking: BookingRow | null = null
+) {
+  const now = new Date();
+  const replacementValue =
+    row.replacementValue != null ? Number(row.replacementValue) : null;
+
+  const status = deriveItemStatus(
+    row.status,
+    activeBooking
+      ? { startDate: activeBooking.startDate, endDate: activeBooking.endDate }
+      : null,
+    now
+  );
+
+  let activeBookingSummary: ActiveBookingSummary | null = null;
+  if (activeBooking) {
+    // Once the renter has marked the item returned, the late fee stops accruing
+    // and is frozen as of returnedAt — matching the booking serializer so the
+    // lister and renter views stay consistent.
+    const feeAsOf =
+      activeBooking.status === "returned"
+        ? activeBooking.returnedAt ?? now
+        : now;
+    activeBookingSummary = {
+      id: activeBooking.id,
+      renterId: activeBooking.renterId,
+      startDate: activeBooking.startDate.getTime(),
+      endDate: activeBooking.endDate.getTime(),
+      totalAmount: Number(activeBooking.totalAmount),
+      lateFee: computeLateFee({
+        totalAmount: Number(activeBooking.totalAmount),
+        dueDate: activeBooking.endDate,
+        replacementValue,
+        now: feeAsOf,
+      }),
+    };
+  }
+
   return {
     id: row.id,
     title: row.title,
@@ -50,17 +127,19 @@ function serializeListing(row: ListingRow, images: ImageRow[] = []) {
     subcategory: row.subcategory ?? undefined,
     rentalPricingType: row.rentalPricingType,
     rentalPrice: Number(row.rentalPrice),
+    replacementValue,
     location: row.location,
     imageColor: row.imageColor,
     ownerId: row.ownerId,
     ownerName: row.ownerName,
-    status: row.status,
+    status,
     moderationStatus: row.moderationStatus,
     rejectionReason: row.rejectionReason ?? null,
     rating: Number(row.rating),
     reviewCount: Number(row.reviewCount),
     createdAt: row.createdAt.getTime(),
     images,
+    activeBooking: activeBookingSummary,
   };
 }
 
@@ -76,7 +155,7 @@ const CreateListingBody = z.object({
   location: z.string().min(1),
   imageColor: z.string().default("#6366F1"),
   ownerName: z.string().min(1),
-  status: z.enum(["available", "rented", "pending"]).default("available"),
+  replacementValue: z.number().positive().optional(),
 });
 
 // GET /api/listings — list all listings (with optional ?category= and ?q= filters)
@@ -112,7 +191,12 @@ router.get("/listings", async (req, res): Promise<void> => {
     }
   }
 
-  res.json({ listings: rows.map((r) => serializeListing(r, imageMap[r.id] ?? [])) });
+  const activeBookings = await fetchActiveBookings(listingIds);
+  res.json({
+    listings: rows.map((r) =>
+      serializeListing(r, imageMap[r.id] ?? [], activeBookings[r.id] ?? null)
+    ),
+  });
 });
 
 // GET /api/listings/mine — all of the caller's own listings (any moderation status)
@@ -146,7 +230,12 @@ router.get("/listings/mine", async (req, res): Promise<void> => {
     }
   }
 
-  res.json({ listings: rows.map((r) => serializeListing(r, imageMap[r.id] ?? [])) });
+  const activeBookings = await fetchActiveBookings(listingIds);
+  res.json({
+    listings: rows.map((r) =>
+      serializeListing(r, imageMap[r.id] ?? [], activeBookings[r.id] ?? null)
+    ),
+  });
 });
 
 router.get("/listings/:id", async (req, res): Promise<void> => {
@@ -179,7 +268,8 @@ router.get("/listings/:id", async (req, res): Promise<void> => {
     .where(eq(listingImagesTable.listingId, id))
     .orderBy(asc(listingImagesTable.sortOrder));
 
-  res.json({ listing: serializeListing(row, images) });
+  const activeBookings = await fetchActiveBookings([id]);
+  res.json({ listing: serializeListing(row, images, activeBookings[id] ?? null) });
 });
 
 // POST /api/listings — create a listing (requires auth; ownerId derived from token)
@@ -223,7 +313,9 @@ router.post("/listings", async (req, res): Promise<void> => {
       imageColor: d.imageColor,
       ownerId: authedUserId,
       ownerName: d.ownerName,
-      status: d.status,
+      status: "available",
+      replacementValue:
+        d.replacementValue != null ? String(d.replacementValue) : null,
       moderationStatus: "pending",
       rejectionReason: null,
     })
@@ -242,7 +334,7 @@ const UpdateListingBody = z.object({
   rentalPricingType: z.enum(["daily", "weekly", "monthly"]).optional(),
   rentalPrice: z.number().positive().optional(),
   location: z.string().min(1).optional(),
-  status: z.enum(["available", "rented", "pending"]).optional(),
+  replacementValue: z.number().positive().nullable().optional(),
 });
 
 router.patch("/listings/:id", async (req, res): Promise<void> => {
@@ -283,7 +375,9 @@ router.patch("/listings/:id", async (req, res): Promise<void> => {
   if (d.rentalPricingType !== undefined) updates.rentalPricingType = d.rentalPricingType;
   if (d.rentalPrice !== undefined) updates.rentalPrice = String(d.rentalPrice);
   if (d.location !== undefined) updates.location = d.location;
-  if (d.status !== undefined) updates.status = d.status;
+  if (d.replacementValue !== undefined)
+    updates.replacementValue =
+      d.replacementValue != null ? String(d.replacementValue) : null;
 
   // Any edit sends the listing back into the review queue
   updates.moderationStatus = "pending";
@@ -302,6 +396,67 @@ router.patch("/listings/:id", async (req, res): Promise<void> => {
     .orderBy(asc(listingImagesTable.sortOrder));
 
   req.log.info({ id }, "Listing updated (re-queued for review)");
+  res.json({ listing: serializeListing(updated, images) });
+});
+
+// PATCH /api/listings/:id/status — lister manual lifecycle control (owner only).
+// Allows marking an item unavailable / lost_damaged, or restoring it to available.
+// Does NOT touch moderation status. Rental-phase statuses are date-derived, not set here.
+const ManualStatusBody = z.object({
+  status: z.enum(["available", "unavailable", "lost_damaged"]),
+});
+
+router.patch("/listings/:id/status", async (req, res): Promise<void> => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+  const authedUserId = await getAuthedUserId(req.headers.authorization);
+  if (!authedUserId) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const parsed = ManualStatusBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [row] = await db
+    .select()
+    .from(listingsTable)
+    .where(and(eq(listingsTable.id, id), eq(listingsTable.isDeleted, false)));
+
+  if (!row) {
+    res.status(404).json({ error: "Listing not found" });
+    return;
+  }
+  if (row.ownerId !== authedUserId) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
+  // Don't let manual controls clobber an active rental.
+  const activeBookings = await fetchActiveBookings([id]);
+  if (activeBookings[id]) {
+    res.status(409).json({
+      error: "Cannot change availability while the item has an active rental.",
+    });
+    return;
+  }
+
+  const [updated] = await db
+    .update(listingsTable)
+    .set({ status: parsed.data.status })
+    .where(eq(listingsTable.id, id))
+    .returning();
+
+  const images = await db
+    .select()
+    .from(listingImagesTable)
+    .where(eq(listingImagesTable.listingId, id))
+    .orderBy(asc(listingImagesTable.sortOrder));
+
+  req.log.info({ id, status: parsed.data.status }, "Listing status set manually");
   res.json({ listing: serializeListing(updated, images) });
 });
 
