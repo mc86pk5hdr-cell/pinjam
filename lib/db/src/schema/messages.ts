@@ -1,4 +1,4 @@
-import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, numeric, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const conversationsTable = pgTable("conversations", {
   id: text("id").primaryKey(),
@@ -35,7 +35,13 @@ export const messagesTable = pgTable("messages", {
     .references(() => conversationsTable.id, { onDelete: "cascade" }),
   senderId: text("sender_id").notNull(),
   senderName: text("sender_name").notNull(),
-  text: text("text").notNull(),
+  text: text("text").notNull().default(""),
+  // Optional photo attachment (object storage path).
+  attachmentPath: text("attachment_path"),
+  // Optional shared location (exact coordinates) for meet-ups.
+  latitude: numeric("latitude", { precision: 10, scale: 7 }),
+  longitude: numeric("longitude", { precision: 10, scale: 7 }),
+  locationLabel: text("location_label"),
   isDeleted: boolean("is_deleted").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()

@@ -1,10 +1,11 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
-import { MessageCircle, Send, ChevronLeft, Loader2 } from "lucide-react";
+import { MessageCircle, Send, ChevronLeft, Loader2, Paperclip, MapPin, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
-import { apiUrl } from "@/lib/api";
+import { apiUrl, imageUrl, uploadFile } from "@/lib/api";
+import { supabase } from "@/lib/supabase";
 
 interface Participant {
   id: string;
@@ -21,8 +22,19 @@ interface Message {
   senderId: string;
   senderName: string;
   text: string;
+  attachmentPath: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  locationLabel: string | null;
   isDeleted: boolean;
   createdAt: string;
+}
+
+function messagePreview(msg: Message): string {
+  if (msg.text) return msg.text;
+  if (msg.attachmentPath) return "📷 Photo";
+  if (msg.latitude != null && msg.longitude != null) return "📍 Location";
+  return "";
 }
 
 interface Conversation {
@@ -62,8 +74,12 @@ export default function MessagesPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMsg, setNewMsg] = useState("");
   const [sending, setSending] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [sharingLocation, setSharingLocation] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const msgPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -134,24 +150,104 @@ export default function MessagesPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const handleSend = async () => {
-    if (!newMsg.trim() || !selectedConvId || sending) return;
-    setSending(true);
-    const text = newMsg.trim();
-    setNewMsg("");
-    try {
+  const sendMessage = useCallback(
+    async (payload: {
+      text?: string;
+      attachmentPath?: string;
+      latitude?: number;
+      longitude?: number;
+      locationLabel?: string;
+    }) => {
+      if (!selectedConvId) return;
       const res = await fetch(apiUrl(`/conversations/${selectedConvId}/messages`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ senderId: userId, senderName: userName, text }),
+        body: JSON.stringify({ senderId: userId, senderName: userName, ...payload }),
       });
-      if (res.ok) {
-        const msg = await res.json();
-        setMessages((prev) => [...prev, msg]);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? "Could not send message");
       }
-    } catch {} finally {
+      const msg = await res.json();
+      setMessages((prev) => [...prev, msg]);
+    },
+    [selectedConvId, userId, userName]
+  );
+
+  const handleSend = async () => {
+    if (!newMsg.trim() || !selectedConvId || sending) return;
+    setSending(true);
+    setActionError(null);
+    const text = newMsg.trim();
+    setNewMsg("");
+    try {
+      await sendMessage({ text });
+    } catch (e: any) {
+      setNewMsg(text);
+      setActionError(e.message ?? "Could not send message");
+    } finally {
       setSending(false);
     }
+  };
+
+  const handlePhotoSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !selectedConvId) return;
+    if (!file.type.startsWith("image/")) {
+      setActionError("Please choose an image file");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setActionError("Image must be smaller than 10MB");
+      return;
+    }
+    setUploadingPhoto(true);
+    setActionError(null);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const objectPath = await uploadFile(file, session?.access_token ?? null);
+      await sendMessage({ attachmentPath: objectPath });
+    } catch (e: any) {
+      setActionError(e.message ?? "Could not send photo");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleShareLocation = () => {
+    if (!selectedConvId || sharingLocation) return;
+    if (!("geolocation" in navigator)) {
+      setActionError("Location is not supported on this device");
+      return;
+    }
+    setSharingLocation(true);
+    setActionError(null);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          await sendMessage({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+          });
+        } catch (e: any) {
+          setActionError(e.message ?? "Could not share location");
+        } finally {
+          setSharingLocation(false);
+        }
+      },
+      (err) => {
+        setSharingLocation(false);
+        setActionError(
+          err.code === err.PERMISSION_DENIED
+            ? "Location permission denied. Enable it to share your location."
+            : "Could not get your location"
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   };
 
   const selectedConv = conversations.find((c) => c.id === selectedConvId);
@@ -213,8 +309,8 @@ export default function MessagesPage() {
                         <p className="text-xs text-muted-foreground truncate mt-0.5">
                           {conv.lastMessage
                             ? conv.lastMessage.senderId === userId
-                              ? `You: ${conv.lastMessage.text}`
-                              : conv.lastMessage.text
+                              ? `You: ${messagePreview(conv.lastMessage)}`
+                              : messagePreview(conv.lastMessage)
                             : conv.relatedListingTitle
                             ? `About: ${conv.relatedListingTitle}`
                             : "Start chatting"}
@@ -270,16 +366,59 @@ export default function MessagesPage() {
                   ) : (
                     messages.map((msg) => {
                       const isMine = msg.senderId === userId;
+                      const hasLocation =
+                        msg.latitude != null && msg.longitude != null;
+                      const mapsUrl = hasLocation
+                        ? `https://www.google.com/maps/search/?api=1&query=${msg.latitude},${msg.longitude}`
+                        : null;
                       return (
                         <div key={msg.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
                           <div
-                            className={`max-w-xs px-3 py-2 rounded-2xl text-sm ${
+                            className={`max-w-xs px-3 py-2 rounded-2xl text-sm overflow-hidden ${
                               isMine
                                 ? "bg-primary text-primary-foreground rounded-br-sm"
                                 : "bg-muted text-foreground rounded-bl-sm"
                             }`}
                           >
-                            <p>{msg.text}</p>
+                            {/* Photo attachment */}
+                            {msg.attachmentPath && (
+                              <a
+                                href={imageUrl(msg.attachmentPath)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block -mx-3 -mt-2 mb-1"
+                              >
+                                <img
+                                  src={imageUrl(msg.attachmentPath)}
+                                  alt="Shared photo"
+                                  className="w-56 max-w-full max-h-64 object-cover"
+                                />
+                              </a>
+                            )}
+
+                            {/* Shared location */}
+                            {hasLocation && mapsUrl && (
+                              <a
+                                href={mapsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`flex items-center gap-2 rounded-lg px-2.5 py-2 mb-1 ${
+                                  isMine ? "bg-primary-foreground/15" : "bg-background"
+                                }`}
+                              >
+                                <MapPin className="w-5 h-5 flex-shrink-0" />
+                                <span className="min-w-0">
+                                  <span className="block font-medium leading-tight">
+                                    {msg.locationLabel ?? "Shared location"}
+                                  </span>
+                                  <span className="block text-xs opacity-80 underline">
+                                    Open in Maps
+                                  </span>
+                                </span>
+                              </a>
+                            )}
+
+                            {msg.text && <p>{msg.text}</p>}
                             <p className={`text-xs mt-1 ${isMine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
                               {formatTime(msg.createdAt)}
                             </p>
@@ -292,18 +431,56 @@ export default function MessagesPage() {
                 </div>
 
                 {/* Input */}
-                <div className="px-4 py-3 border-t border-border flex gap-2">
-                  <input
-                    type="text"
-                    value={newMsg}
-                    onChange={(e) => setNewMsg(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
-                    placeholder="Type a message…"
-                    className="flex-1 text-sm px-3 py-2 rounded-xl border border-border bg-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                  />
-                  <Button size="sm" onClick={handleSend} disabled={!newMsg.trim() || sending} className="px-3">
-                    {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                  </Button>
+                <div className="px-4 py-3 border-t border-border">
+                  {actionError && (
+                    <p className="text-xs text-destructive mb-2">{actionError}</p>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handlePhotoSelected}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadingPhoto}
+                      title="Send a photo"
+                      className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-xl text-muted-foreground hover:text-primary hover:bg-muted transition-colors disabled:opacity-50"
+                    >
+                      {uploadingPhoto ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : (
+                        <Paperclip className="w-5 h-5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleShareLocation}
+                      disabled={sharingLocation}
+                      title="Share your location"
+                      className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-xl text-muted-foreground hover:text-primary hover:bg-muted transition-colors disabled:opacity-50"
+                    >
+                      {sharingLocation ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : (
+                        <MapPin className="w-5 h-5" />
+                      )}
+                    </button>
+                    <input
+                      type="text"
+                      value={newMsg}
+                      onChange={(e) => setNewMsg(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
+                      placeholder="Type a message…"
+                      className="flex-1 text-sm px-3 py-2 rounded-xl border border-border bg-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                    />
+                    <Button size="sm" onClick={handleSend} disabled={!newMsg.trim() || sending} className="px-3">
+                      {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                    </Button>
+                  </div>
                 </div>
               </>
             )}

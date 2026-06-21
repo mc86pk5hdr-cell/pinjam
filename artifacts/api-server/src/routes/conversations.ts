@@ -277,11 +277,33 @@ router.get("/conversations/:id/messages", async (req, res): Promise<void> => {
 // ─── POST /api/conversations/:id/messages ─────────────────────────────────────
 // Send a new message
 
-const SendMessageBody = z.object({
-  senderId: z.string().min(1),
-  senderName: z.string().min(1),
-  text: z.string().min(1).max(2000),
-});
+const SendMessageBody = z
+  .object({
+    senderId: z.string().min(1),
+    senderName: z.string().min(1),
+    text: z.string().max(2000).optional(),
+    // Object-storage path produced by the upload flow; must be an /objects/ entity.
+    attachmentPath: z
+      .string()
+      .max(500)
+      .regex(/^\/objects\/[A-Za-z0-9._\-/]+$/, "Invalid attachment path")
+      .optional(),
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional(),
+    locationLabel: z.string().max(200).optional(),
+  })
+  // Coordinates must be supplied together, never half a location.
+  .refine((d) => (d.latitude == null) === (d.longitude == null), {
+    message: "Both latitude and longitude are required to share a location",
+  })
+  // A message must carry text, an attachment, or a location.
+  .refine(
+    (d) =>
+      (d.text != null && d.text.trim().length > 0) ||
+      (d.attachmentPath != null && d.attachmentPath.length > 0) ||
+      (d.latitude != null && d.longitude != null),
+    { message: "Message must contain text, an attachment, or a location" }
+  );
 
 router.post("/conversations/:id/messages", async (req, res): Promise<void> => {
   const convId = req.params.id;
@@ -304,7 +326,8 @@ router.post("/conversations/:id/messages", async (req, res): Promise<void> => {
     return;
   }
 
-  const { senderId, senderName, text } = parsed.data;
+  const { senderId, senderName, text, attachmentPath, latitude, longitude, locationLabel } =
+    parsed.data;
 
   // Verify sender is a participant
   const [participant] = await db
@@ -329,7 +352,11 @@ router.post("/conversations/:id/messages", async (req, res): Promise<void> => {
     conversationId: convId,
     senderId,
     senderName,
-    text: sanitize(text),
+    text: text ? sanitize(text) : "",
+    attachmentPath: attachmentPath ?? null,
+    latitude: latitude != null ? latitude.toString() : null,
+    longitude: longitude != null ? longitude.toString() : null,
+    locationLabel: locationLabel ? sanitize(locationLabel) : null,
   });
 
   // Touch conversation updatedAt
