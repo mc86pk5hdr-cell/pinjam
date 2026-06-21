@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
-import { Package, CheckCircle2, X } from "lucide-react";
+import { Package, CheckCircle2, X, MapPin, Tag, CalendarDays, Clock, ShieldCheck } from "lucide-react";
+import { getCategoryDef } from "@workspace/shared";
 import { useListings } from "@/context/ListingsContext";
 import { useAuth } from "@/context/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { Countdown } from "@/components/Countdown";
 import { itemStatusBadge, itemStatusLabel } from "@/lib/itemStatus";
-import { apiUrl } from "@/lib/api";
+import { apiUrl, imageUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 
 interface ApiBooking {
@@ -158,7 +159,6 @@ export default function RentalsPage() {
     const dueDate = new Date(booking.endDate).getTime();
     const isActiveRental =
       booking.status === "confirmed" && booking.itemStatus != null;
-    const badgeStatus = booking.itemStatus ?? booking.status;
     const badgeClass =
       booking.itemStatus != null
         ? itemStatusBadge(booking.itemStatus)
@@ -168,58 +168,143 @@ export default function RentalsPage() {
         ? itemStatusLabel(booking.itemStatus)
         : BOOKING_STATUS_LABELS[booking.status] ?? booking.status;
 
+    // Look up the full listing so we can show real item details.
+    const listing = getListingById(booking.listingId);
+    const cat = listing ? getCategoryDef(listing.category) : null;
+    const coverImage =
+      listing?.images?.find((img) => img.isCover) ?? listing?.images?.[0];
+    const total = parseFloat(booking.totalAmount);
+    const grandTotal = total + (booking.lateFee ?? 0);
+
     return (
-      <div className="bg-card border border-card-border rounded-xl p-4 flex gap-4">
-        <div className="w-14 h-14 rounded-xl flex-shrink-0 flex items-center justify-center text-2xl bg-primary/10">
-          📦
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="text-sm font-semibold text-foreground line-clamp-1">
-              {booking.listingTitle}
-            </h3>
+      <div className="bg-card border border-card-border rounded-xl overflow-hidden">
+        <div className="flex gap-4 p-4">
+          {/* Item image */}
+          <div
+            className="w-20 h-20 rounded-xl flex-shrink-0 overflow-hidden flex items-center justify-center"
+            style={{
+              backgroundColor: (listing?.imageColor ?? "#6366F1") + "22",
+            }}
+          >
+            {coverImage ? (
+              <img
+                src={imageUrl(coverImage.objectPath)}
+                alt={booking.listingTitle}
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  const el = e.currentTarget;
+                  el.style.display = "none";
+                  el.nextElementSibling?.removeAttribute("style");
+                }}
+              />
+            ) : null}
             <span
-              className={`text-xs font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${badgeClass}`}
+              style={{ display: coverImage ? "none" : undefined, color: cat?.color }}
             >
-              {badgeLabel}
+              <Package className="w-7 h-7" />
             </span>
           </div>
-          <div className="flex items-center gap-4 mt-1.5 text-xs text-muted-foreground">
-            <span>
-              {new Date(booking.startDate).toLocaleDateString()} –{" "}
-              {new Date(booking.endDate).toLocaleDateString()}
-            </span>
-            <span className="font-medium text-foreground">
-              ${parseFloat(booking.totalAmount).toFixed(2)}
-            </span>
+
+          {/* Item info + status */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start justify-between gap-2">
+              <Link href={`/listing/${booking.listingId}`}>
+                <h3 className="text-sm font-semibold text-foreground line-clamp-1 hover:text-primary cursor-pointer">
+                  {booking.listingTitle}
+                </h3>
+              </Link>
+              <span
+                className={`text-xs font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${badgeClass}`}
+              >
+                {badgeLabel}
+              </span>
+            </div>
+
+            {/* Item meta: category + location */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-xs text-muted-foreground">
+              {cat && (
+                <span className="inline-flex items-center gap-1">
+                  <Tag className="w-3 h-3" style={{ color: cat.color }} />
+                  {cat.label}
+                </span>
+              )}
+              {listing?.location && (
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="w-3 h-3" />
+                  {listing.location}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Rental details */}
+        <div className="px-4 pb-4 -mt-1 space-y-2">
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="bg-muted/40 rounded-lg px-3 py-2">
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <CalendarDays className="w-3 h-3" /> Rental period
+              </span>
+              <span className="block mt-0.5 font-medium text-foreground">
+                {new Date(booking.startDate).toLocaleDateString()} –{" "}
+                {new Date(booking.endDate).toLocaleDateString()}
+              </span>
+            </div>
+            <div className="bg-muted/40 rounded-lg px-3 py-2">
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <Clock className="w-3 h-3" /> Duration
+              </span>
+              <span className="block mt-0.5 font-medium text-foreground">
+                {booking.days} day{booking.days !== 1 ? "s" : ""}
+              </span>
+            </div>
+          </div>
+
+          {/* Cost breakdown */}
+          <div className="text-xs space-y-1 border-t border-card-border pt-2">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Rental total</span>
+              <span className="text-foreground">${total.toFixed(2)}</span>
+            </div>
+            {booking.lateFee > 0 && (
+              <div className="flex justify-between">
+                <span className="text-red-600 dark:text-red-400">Late fee</span>
+                <span className="text-red-600 dark:text-red-400">
+                  +${booking.lateFee.toFixed(2)}
+                </span>
+              </div>
+            )}
+            {booking.lateFee > 0 && (
+              <div className="flex justify-between font-semibold">
+                <span className="text-foreground">Total due</span>
+                <span className="text-foreground">${grandTotal.toFixed(2)}</span>
+              </div>
+            )}
+            {booking.replacementValue != null && (
+              <div className="flex items-center gap-1 text-muted-foreground pt-0.5">
+                <ShieldCheck className="w-3 h-3" />
+                Late fees capped at item value (${booking.replacementValue.toFixed(2)})
+              </div>
+            )}
           </div>
 
           {/* Live countdown for active rentals */}
           {isActiveRental && (
-            <div className="mt-2">
-              <Countdown
-                dueDate={dueDate}
-                totalAmount={parseFloat(booking.totalAmount)}
-                replacementValue={booking.replacementValue}
-              />
-            </div>
+            <Countdown
+              dueDate={dueDate}
+              totalAmount={total}
+              replacementValue={booking.replacementValue}
+            />
           )}
 
-          {/* Late fee summary (returned / closed) */}
-          {booking.lateFee > 0 &&
-            (booking.status === "returned" || booking.status === "closed") && (
-              <p className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
-                Late fee: ${booking.lateFee.toFixed(2)}
-              </p>
-            )}
-
           {booking.status === "returned" && (
-            <p className="mt-1.5 text-xs text-purple-600 dark:text-purple-400">
-              Awaiting lister verification…
+            <p className="text-xs text-purple-600 dark:text-purple-400">
+              Returned — awaiting lister verification…
             </p>
           )}
 
-          <div className="flex items-center gap-3 mt-2 flex-wrap">
+          {/* Actions */}
+          <div className="flex items-center gap-3 pt-1 flex-wrap">
             <Link href={`/listing/${booking.listingId}`}>
               <button className="text-xs text-primary hover:underline">
                 View listing →
@@ -251,7 +336,7 @@ export default function RentalsPage() {
           </div>
 
           {actionError && actionId === null && (
-            <p className="mt-1.5 text-xs text-destructive">{actionError}</p>
+            <p className="text-xs text-destructive">{actionError}</p>
           )}
         </div>
       </div>
