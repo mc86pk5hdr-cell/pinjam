@@ -2,6 +2,8 @@ import { Link } from "wouter";
 import { Star, MapPin } from "lucide-react";
 import { getCategoryDef, formatListingPrice } from "@workspace/shared";
 import type { Listing } from "@/context/ListingsContext";
+import { useListings } from "@/context/ListingsContext";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { imageUrl } from "@/lib/api";
 import { itemStatusBadge, itemStatusLabel } from "@/lib/itemStatus";
 
@@ -10,8 +12,10 @@ interface ListingCardProps {
 }
 
 export function ListingCard({ listing }: ListingCardProps) {
+  const { verifiedOwnerIds } = useListings();
   const cat = getCategoryDef(listing.category);
   const coverImage = listing.images?.find((img) => img.isCover) ?? listing.images?.[0];
+  const ownerVerified = verifiedOwnerIds.has(listing.ownerId);
 
   return (
     <Link href={`/listing/${listing.id}`}>
@@ -63,6 +67,7 @@ export function ListingCard({ listing }: ListingCardProps) {
           <div className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
             <MapPin className="w-3 h-3 flex-shrink-0" />
             <span className="truncate">{listing.location}</span>
+            {ownerVerified && <VerifiedBadge className="ml-auto flex-shrink-0" />}
           </div>
           <div className="flex items-center justify-between">
             <span className="text-sm font-bold text-foreground">

@@ -12,6 +12,7 @@ import { useListings, type ListingImage } from "@/context/ListingsContext";
 import { useAuth } from "@/context/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { apiUrl, imageUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { CompleteProfileModal } from "@/components/CompleteProfileModal";
@@ -28,7 +29,7 @@ interface Review {
 export default function ListingDetailPage() {
   const [, params] = useRoute("/listing/:id");
   const [, navigate] = useLocation();
-  const { getListingById, toggleSaved, isSaved, addRental } = useListings();
+  const { getListingById, toggleSaved, isSaved, addRental, verifiedOwnerIds } = useListings();
   const { user, profile } = useAuth();
 
   const listing = getListingById(params?.id ?? "");
@@ -285,7 +286,10 @@ export default function ListingDetailPage() {
                 {listing.ownerName.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)}
               </div>
               <div>
-                <p className="text-sm font-medium text-foreground">{listing.ownerName}</p>
+                <p className="text-sm font-medium text-foreground flex items-center gap-1">
+                  {listing.ownerName}
+                  {verifiedOwnerIds.has(listing.ownerId) && <VerifiedBadge />}
+                </p>
                 <p className="text-xs text-muted-foreground">Item owner</p>
               </div>
               {user?.id !== listing.ownerId && (

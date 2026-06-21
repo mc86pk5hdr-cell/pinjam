@@ -9,6 +9,10 @@ export const listingsTable = pgTable("listings", {
   rentalPricingType: text("rental_pricing_type").notNull().default("daily"),
   rentalPrice: numeric("rental_price", { precision: 10, scale: 2 }).notNull(),
   location: text("location").notNull(),
+  // Approximate (area-level) coordinates for the map view & distance filter.
+  // Snapped to the general area by reverse geocoding — never the exact address.
+  latitude: numeric("latitude", { precision: 10, scale: 7 }),
+  longitude: numeric("longitude", { precision: 10, scale: 7 }),
   imageColor: text("image_color").notNull().default("#6366F1"),
   ownerId: text("owner_id").notNull(),
   ownerName: text("owner_name").notNull(),

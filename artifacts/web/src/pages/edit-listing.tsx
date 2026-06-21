@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useRoute, useLocation } from "wouter";
-import { ChevronLeft, Check } from "lucide-react";
+import { ChevronLeft, Check, MapPin, Pencil } from "lucide-react";
 import { ALL_CATEGORIES, PRICING_TYPES } from "@workspace/shared";
 import type { RentalPricingType } from "@workspace/shared";
 import { useListings } from "@/context/ListingsContext";
 import { useAuth } from "@/context/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
+import { LocationPickerModal } from "@/components/LocationPickerModal";
 
 export default function EditListingPage() {
   const [, params] = useRoute("/listing/:id/edit");
@@ -20,6 +21,12 @@ export default function EditListingPage() {
   const [description, setDescription] = useState(listing?.description ?? "");
   const [category, setCategory] = useState(listing?.category ?? "");
   const [location, setLocation] = useState(listing?.location ?? "");
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
+    listing?.latitude != null && listing?.longitude != null
+      ? { lat: listing.latitude, lng: listing.longitude }
+      : null
+  );
+  const [showLocationModal, setShowLocationModal] = useState(false);
   const [pricingType, setPricingType] = useState<RentalPricingType>((listing?.rentalPricingType as RentalPricingType) ?? "daily");
   const [price, setPrice] = useState(String(listing?.rentalPrice ?? ""));
   const [replacementValue, setReplacementValue] = useState(
@@ -79,6 +86,8 @@ export default function EditListingPage() {
             ? parseFloat(replacementValue)
             : null,
         location: location.trim(),
+        latitude: coords?.lat ?? null,
+        longitude: coords?.lng ?? null,
       });
       setSaved(true);
       setTimeout(() => navigate("/profile"), 1600);
@@ -91,6 +100,15 @@ export default function EditListingPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <LocationPickerModal
+        open={showLocationModal}
+        onClose={() => setShowLocationModal(false)}
+        onConfirm={(area, c) => {
+          setLocation(area);
+          setCoords(c ?? null);
+        }}
+        initialValue={location}
+      />
       <Navbar />
       <div className="max-w-2xl mx-auto px-4 py-6">
         <button onClick={() => navigate("/profile")} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6 transition-colors">
@@ -149,11 +167,26 @@ export default function EditListingPage() {
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Location <span className="text-destructive">*</span></label>
-              <input
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-              />
+              {location ? (
+                <button
+                  type="button"
+                  onClick={() => setShowLocationModal(true)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-border bg-background hover:bg-muted text-sm transition-colors text-left"
+                >
+                  <MapPin className="w-4 h-4 text-primary flex-shrink-0" />
+                  <span className="flex-1 text-foreground">{location}</span>
+                  <Pencil className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowLocationModal(true)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-dashed border-border bg-background hover:bg-muted text-sm transition-colors"
+                >
+                  <MapPin className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                  <span className="text-muted-foreground">Set your general area…</span>
+                </button>
+              )}
             </div>
 
           </div>

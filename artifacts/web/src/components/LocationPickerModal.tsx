@@ -15,7 +15,7 @@ interface AreaResult {
 interface Props {
   open: boolean;
   onClose: () => void;
-  onConfirm: (area: string) => void;
+  onConfirm: (area: string, coords?: { lat: number; lng: number }) => void;
   initialValue?: string;
 }
 
@@ -251,7 +251,14 @@ export function LocationPickerModal({ open, onClose, onConfirm, initialValue = "
           </Button>
           <Button
             onClick={() => {
-              onConfirm(confirmValue);
+              // Forward the detected area-level coords when the confirmed name
+              // still matches what we detected; otherwise the user typed a
+              // different area and the old coords would be stale.
+              const coords =
+                result && confirmValue === result.area
+                  ? { lat: result.lat, lng: result.lng }
+                  : undefined;
+              onConfirm(confirmValue, coords);
               onClose();
             }}
             disabled={!confirmValue}

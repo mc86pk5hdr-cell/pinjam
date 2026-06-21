@@ -68,6 +68,7 @@ export default function AddListingPage() {
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
   const [location, setLocation] = useState("");
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
 
   const [pricingType, setPricingType] = useState<RentalPricingType>("daily");
   const [price, setPrice] = useState("");
@@ -195,6 +196,8 @@ export default function AddListingPage() {
               ? parseFloat(replacementValue)
               : null,
           location: location.trim(),
+          latitude: coords?.lat ?? null,
+          longitude: coords?.lng ?? null,
           imageColor: catDef?.color ?? "#6366F1",
           images,
           status: "available",
@@ -262,7 +265,10 @@ export default function AddListingPage() {
       <LocationPickerModal
         open={showLocationModal}
         onClose={() => setShowLocationModal(false)}
-        onConfirm={(area) => setLocation(area)}
+        onConfirm={(area, c) => {
+          setLocation(area);
+          setCoords(c ?? null);
+        }}
         initialValue={location}
       />
       <Navbar />

@@ -7,6 +7,8 @@ import { useListings } from "@/context/ListingsContext";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { Countdown } from "@/components/Countdown";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { ReviewsSection } from "@/components/ReviewsSection";
 import { itemStatusBadge, itemStatusLabel } from "@/lib/itemStatus";
 import { apiUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
@@ -99,6 +101,28 @@ export default function ProfilePage() {
   const [saveError, setSaveError] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyError, setVerifyError] = useState("");
+
+  // Eligibility for verification: identity essentials present.
+  const canVerify = Boolean(
+    profile?.full_name?.trim() &&
+      profile?.phone_number?.trim() &&
+      profile?.profile_photo
+  );
+
+  const handleGetVerified = async () => {
+    if (!canVerify) return;
+    setVerifyError("");
+    setVerifying(true);
+    try {
+      await updateProfile({ is_verified: true });
+    } catch (e: any) {
+      setVerifyError(e.message ?? "Could not verify your profile");
+    } finally {
+      setVerifying(false);
+    }
+  };
 
   const stateOptions = useMemo(() => getStatesForCountry(country), [country]);
   const cityOptions = useMemo(
@@ -344,7 +368,10 @@ export default function ProfilePage() {
                 <>
                   <div className="flex items-start justify-between">
                     <div>
-                      <h2 className="text-lg font-semibold text-foreground">{profile?.full_name ?? user.email}</h2>
+                      <h2 className="text-lg font-semibold text-foreground flex items-center gap-1.5">
+                        {profile?.full_name ?? user.email}
+                        {profile?.is_verified && <VerifiedBadge size="md" />}
+                      </h2>
                       <p className="text-sm text-muted-foreground">{user.email}</p>
                       {joinedDate && <p className="text-xs text-muted-foreground mt-0.5">Member since {joinedDate}</p>}
                       {profile?.phone_number && <p className="text-xs text-muted-foreground mt-0.5">{profile.phone_number}</p>}
@@ -392,6 +419,45 @@ export default function ProfilePage() {
             </div>
           </div>
         </div>
+
+        {/* Get verified */}
+        {!profile?.is_verified && (
+          <div className="bg-card border border-card-border rounded-2xl p-6">
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0">
+                <VerifiedBadge size="md" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-base font-semibold text-foreground">Get verified</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Verified profiles earn a blue badge and build trust with renters.
+                </p>
+                {!canVerify && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    To verify, add your full name, phone number and a profile photo.
+                  </p>
+                )}
+                {verifyError && <p className="text-xs text-destructive mt-2">{verifyError}</p>}
+                <Button
+                  size="sm"
+                  className="mt-3 gap-1.5"
+                  disabled={!canVerify || verifying}
+                  onClick={handleGetVerified}
+                >
+                  {verifying ? (
+                    <div className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <Check className="w-3.5 h-3.5" />
+                  )}
+                  Verify my profile
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Reviews */}
+        <ReviewsSection userId={user.id} title="Reviews about you" />
 
         {/* My Listings */}
         <div>

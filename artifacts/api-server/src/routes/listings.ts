@@ -129,6 +129,8 @@ function serializeListing(
     rentalPrice: Number(row.rentalPrice),
     replacementValue,
     location: row.location,
+    latitude: row.latitude != null ? Number(row.latitude) : null,
+    longitude: row.longitude != null ? Number(row.longitude) : null,
     imageColor: row.imageColor,
     ownerId: row.ownerId,
     ownerName: row.ownerName,
@@ -153,6 +155,8 @@ const CreateListingBody = z.object({
   rentalPricingType: z.enum(["daily", "weekly", "monthly"]),
   rentalPrice: z.number().positive(),
   location: z.string().min(1),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
   imageColor: z.string().default("#6366F1"),
   ownerName: z.string().min(1),
   replacementValue: z.number().positive().optional(),
@@ -310,6 +314,8 @@ router.post("/listings", async (req, res): Promise<void> => {
       rentalPricingType: d.rentalPricingType,
       rentalPrice: String(d.rentalPrice),
       location: d.location,
+      latitude: d.latitude != null ? String(d.latitude) : null,
+      longitude: d.longitude != null ? String(d.longitude) : null,
       imageColor: d.imageColor,
       ownerId: authedUserId,
       ownerName: d.ownerName,
@@ -334,6 +340,8 @@ const UpdateListingBody = z.object({
   rentalPricingType: z.enum(["daily", "weekly", "monthly"]).optional(),
   rentalPrice: z.number().positive().optional(),
   location: z.string().min(1).optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
   replacementValue: z.number().positive().nullable().optional(),
 });
 
@@ -375,6 +383,10 @@ router.patch("/listings/:id", async (req, res): Promise<void> => {
   if (d.rentalPricingType !== undefined) updates.rentalPricingType = d.rentalPricingType;
   if (d.rentalPrice !== undefined) updates.rentalPrice = String(d.rentalPrice);
   if (d.location !== undefined) updates.location = d.location;
+  if (d.latitude !== undefined)
+    updates.latitude = d.latitude != null ? String(d.latitude) : null;
+  if (d.longitude !== undefined)
+    updates.longitude = d.longitude != null ? String(d.longitude) : null;
   if (d.replacementValue !== undefined)
     updates.replacementValue =
       d.replacementValue != null ? String(d.replacementValue) : null;

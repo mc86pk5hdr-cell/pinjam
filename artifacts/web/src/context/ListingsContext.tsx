@@ -24,6 +24,8 @@ interface ListingApiRow {
   rentalPrice: number | string;
   replacementValue?: number | string | null;
   location: string;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
   imageColor: string;
   ownerId: string;
   ownerName: string;
@@ -52,7 +54,7 @@ interface ListingsContextType {
   ) => Promise<string>;
   updateListing: (
     id: string,
-    updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "replacementValue" | "location" | "status">>
+    updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "replacementValue" | "location" | "latitude" | "longitude" | "status">>
   ) => Promise<void>;
   deleteListing: (id: string) => Promise<void>;
   refreshMyListings: () => Promise<void>;
@@ -62,6 +64,8 @@ interface ListingsContextType {
   getSavedListings: () => Listing[];
   getListingById: (id: string) => Listing | undefined;
   refreshListings: () => Promise<void>;
+  /** Set of user IDs whose profile is verified (for showing verified badges). */
+  verifiedOwnerIds: Set<string>;
 }
 
 const ListingsContext = createContext<ListingsContextType | undefined>(undefined);
@@ -73,6 +77,8 @@ function normalizeApiListing(raw: ListingApiRow): Listing {
     rentalPrice: Number(raw.rentalPrice),
     replacementValue:
       raw.replacementValue != null ? Number(raw.replacementValue) : null,
+    latitude: raw.latitude != null ? Number(raw.latitude) : null,
+    longitude: raw.longitude != null ? Number(raw.longitude) : null,
     activeBooking: raw.activeBooking ?? null,
     moderationStatus: (raw.moderationStatus ?? "approved") as Listing["moderationStatus"],
     rejectionReason: raw.rejectionReason ?? null,
@@ -89,6 +95,7 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
   const [listings, setListings] = useState<Listing[]>([]);
   const [myListings, setMyListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
+  const [verifiedOwnerIds, setVerifiedOwnerIds] = useState<Set<string>>(new Set());
 
   const [myRentals, setMyRentals] = useState<Rental[]>(() => {
     try {
@@ -145,9 +152,26 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
     }
   }, [currentUserId]);
 
+  const fetchVerifiedOwners = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("is_verified", true);
+      if (error) throw error;
+      setVerifiedOwnerIds(new Set((data ?? []).map((r: { id: string }) => r.id)));
+    } catch (err) {
+      console.error("ListingsContext: failed to load verified owners", err);
+    }
+  }, []);
+
   useEffect(() => {
     fetchListings();
   }, [fetchListings]);
+
+  useEffect(() => {
+    fetchVerifiedOwners();
+  }, [fetchVerifiedOwners, profile?.is_verified]);
 
   useEffect(() => {
     fetchMyListings();
@@ -204,7 +228,7 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
   const updateListing = useCallback(
     async (
       id: string,
-      updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "location" | "status">>
+      updates: Partial<Pick<Listing, "title" | "description" | "category" | "rentalPricingType" | "rentalPrice" | "replacementValue" | "location" | "latitude" | "longitude" | "status">>
     ) => {
       const { data: { session } } = await supabase.auth.getSession();
       const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -288,6 +312,7 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
         getSavedListings,
         getListingById,
         refreshListings,
+        verifiedOwnerIds,
       }}
     >
       {children}

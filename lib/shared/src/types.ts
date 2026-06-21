@@ -68,6 +68,9 @@ export interface Listing {
   /** @deprecated migrated to rentalPricingType + rentalPrice */
   pricePerDay?: number;
   location: string;
+  /** Approximate area-level coordinates for the map view & distance filter. */
+  latitude?: number | null;
+  longitude?: number | null;
   imageColor: string;
   images?: ListingImage[];
   ownerId: string;
