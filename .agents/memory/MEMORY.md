@@ -2,3 +2,4 @@
 - [rental late-fee freezing](rental-late-fee.md) — once a booking is "returned", late fee freezes at returnedAt; both booking and listing serializers must agree.
 - [object-storage user paths](object-storage-user-paths.md) — validate client-supplied object paths server-side (restrict to /objects/ namespace) before storing/serving.
 - [OAuth HMR overlay overflow](oauth-hmr-overlay-overflow.md) — "Max call stack" overlay during Google sign-up is a dev-only Vite/runtime-error-plugin artifact (zero app frames); fix with server.hmr.overlay=false.
+- [Supabase OAuth redirect config](supabase-oauth-redirect-config.md) — Google sign-in landing on root 404 artifact picker = Supabase Site URL/Redirect URLs missing the /web/ base; dashboard-only fix.
