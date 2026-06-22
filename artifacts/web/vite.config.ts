@@ -71,6 +71,17 @@ export default defineConfig({
     strictPort: true,
     host: "0.0.0.0",
     allowedHosts: true,
+    // The Google OAuth flow does a full-page redirect to Google and back,
+    // which tears down and re-establishes Vite's HMR WebSocket. While the
+    // socket is mid-reconnect, the dev runtime-error overlay's client throws
+    // inside its own global error handler and recurses ("Maximum call stack
+    // size exceeded"), showing a spurious overlay during sign-up. This is a
+    // dev-tooling artifact only (the overlay is not part of the production
+    // build), so we disable the HMR error overlay to keep it from interrupting
+    // the auth flow. Errors are still logged to the browser console.
+    hmr: {
+      overlay: false,
+    },
     fs: {
       strict: true,
     },
