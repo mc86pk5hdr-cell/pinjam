@@ -159,7 +159,7 @@ const CreateListingBody = z.object({
   longitude: z.number().min(-180).max(180).nullable().optional(),
   imageColor: z.string().default("#6366F1"),
   ownerName: z.string().min(1),
-  replacementValue: z.number().positive().optional(),
+  replacementValue: z.number().positive().nullable().optional(),
 });
 
 // GET /api/listings — list all listings (with optional ?category= and ?q= filters)
