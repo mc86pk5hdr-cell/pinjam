@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Search, Heart, Package, MessageCircle, User, Plus, X, Compass, ShieldCheck } from "lucide-react";
+import { Search, Heart, Package, MessageCircle, User, Plus, X, Compass, ShieldCheck, Menu } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
   const { user, profile, isAdmin, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [navMenuOpen, setNavMenuOpen] = useState(false);
   const [localSearch, setLocalSearch] = useState(searchValue);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [missingFields, setMissingFields] = useState<string[]>([]);
@@ -24,6 +25,20 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
   useEffect(() => {
     setLocalSearch(searchValue);
   }, [searchValue]);
+
+  useEffect(() => {
+    setNavMenuOpen(false);
+  }, [location]);
+
+  const goToAddListing = () => {
+    if (!user) { navigate("/auth/login"); return; }
+    if (!isProfileComplete(profile)) {
+      setMissingFields(missingProfileFields(profile));
+      setShowProfileModal(true);
+      return;
+    }
+    navigate("/add-listing");
+  };
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -57,6 +72,25 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
             active
               ? "text-primary bg-primary/10"
               : "text-muted-foreground hover:text-foreground hover:bg-muted"
+          }`}
+        >
+          {icon}
+          <span>{label}</span>
+        </button>
+      </Link>
+    );
+  };
+
+  const mobileNavLink = (to: string, icon: React.ReactNode, label: string) => {
+    const active = location === to;
+    return (
+      <Link href={to}>
+        <button
+          onClick={() => setNavMenuOpen(false)}
+          className={`w-full flex items-center gap-3 px-4 py-3 text-sm font-medium transition-colors ${
+            active
+              ? "text-primary bg-primary/10"
+              : "text-foreground hover:bg-muted"
           }`}
         >
           {icon}
@@ -111,15 +145,7 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
         <Button
           size="sm"
           className="hidden md:flex gap-1.5"
-          onClick={() => {
-            if (!user) { navigate("/auth/login"); return; }
-            if (!isProfileComplete(profile)) {
-              setMissingFields(missingProfileFields(profile));
-              setShowProfileModal(true);
-              return;
-            }
-            navigate("/add-listing");
-          }}
+          onClick={goToAddListing}
         >
           <Plus className="w-4 h-4" />
           List Item
@@ -161,15 +187,7 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
                   </Link>
                 )}
                 <button
-                  onClick={() => {
-                    setMenuOpen(false);
-                    if (!isProfileComplete(profile)) {
-                      setMissingFields(missingProfileFields(profile));
-                      setShowProfileModal(true);
-                      return;
-                    }
-                    navigate("/add-listing");
-                  }}
+                  onClick={() => { setMenuOpen(false); goToAddListing(); }}
                   className="w-full text-left px-3 py-2 text-sm hover:bg-muted transition"
                 >
                   List an Item
@@ -192,7 +210,35 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
             </Button>
           </Link>
         )}
+
+        {/* Mobile menu toggle */}
+        <button
+          onClick={() => setNavMenuOpen((o) => !o)}
+          className="md:hidden flex items-center justify-center w-9 h-9 rounded-lg text-foreground hover:bg-muted transition"
+          aria-label="Toggle navigation menu"
+          aria-expanded={navMenuOpen}
+          aria-controls="mobile-nav-menu"
+        >
+          {navMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
       </div>
+
+      {/* Mobile nav menu */}
+      {navMenuOpen && (
+        <nav id="mobile-nav-menu" className="md:hidden border-t border-border bg-card">
+          {mobileNavLink("/", <Compass className="w-5 h-5" />, "Explore")}
+          {mobileNavLink("/saved", <Heart className="w-5 h-5" />, "Saved")}
+          {mobileNavLink("/rentals", <Package className="w-5 h-5" />, "Rentals")}
+          {mobileNavLink("/messages", <MessageCircle className="w-5 h-5" />, "Messages")}
+          <button
+            onClick={() => { setNavMenuOpen(false); goToAddListing(); }}
+            className="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-foreground hover:bg-muted transition border-t border-border"
+          >
+            <Plus className="w-5 h-5" />
+            <span>List an Item</span>
+          </button>
+        </nav>
+      )}
       <CompleteProfileModal
         open={showProfileModal}
         onClose={() => setShowProfileModal(false)}
