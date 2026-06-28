@@ -1,0 +1,44 @@
+I'm building a web app marketplace called "Pinjam" where users list items to 
+lend/rent out. I want to add an AI feature: when a user uploads a photo of their 
+item, the app should auto-suggest a title, category, and description that the 
+user can then edit before posting.
+
+USE GOOGLE GEMINI (FREE TIER):
+- Use the Google Gemini API via Google AI Studio (NOT Google Cloud / Vertex AI). 
+  I have a free API key from aistudio.google.com — no billing account.
+- I'll provide the key via an environment variable called GEMINI_API_KEY.
+- Use a free multimodal Flash model that accepts image input (e.g. 
+  gemini-2.5-flash or gemini-2.5-flash-lite). If the exact model name has changed, 
+  pick the current free Flash model that supports vision.
+
+FLOW:
+1. In the "List Item" form, after the user uploads/selects a photo, show a button 
+   "Suggest description with AI" (and/or trigger automatically on upload).
+2. The frontend sends the image to MY OWN backend endpoint — never call Gemini 
+   directly from the browser, so the API key stays server-side.
+3. The backend sends the image to the Gemini API with a prompt asking it to return 
+   a suggested listing as JSON ONLY (no markdown, no preamble), with these fields:
+     - "title": short item name (max ~8 words)
+     - "category": single best-fit category 
+     - "description": 2-3 sentence friendly description suitable for a rental/lending 
+       marketplace, mentioning condition cues it can see in the photo
+4. The backend parses the JSON safely (strip any ```json fences before parsing) and 
+   returns it to the frontend.
+5. The frontend pre-fills the title, category, and description fields with the 
+   suggestions. Make it OBVIOUS these are editable suggestions — the user can change 
+   anything before posting.
+
+REQUIREMENTS:
+- Handle errors gracefully: if the API fails, rate-limits (HTTP 429), or returns 
+  unparseable output, show a friendly message and let the user fill the fields in 
+  manually. The AI is an assist, never a hard dependency.
+- Show a loading state while waiting for the suggestion.
+- Keep the GEMINI_API_KEY only on the server, never exposed to the frontend.
+- Resize/compress the image before sending if it's large, to stay fast and within limits.
+
+TECH NOTES:
+- This is a web app — use browser APIs and fetch, no React Native.
+- Tell me which packages you install (e.g. the Google Generative AI SDK) and the exact 
+  steps to get a free Gemini API key from Google AI Studio and add it to Replit Secrets.
+
+Please build this feature.

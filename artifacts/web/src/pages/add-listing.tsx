@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
-import { Upload, X, Star, ChevronLeft, ChevronRight, Check, MapPin, Pencil, Info, Clock } from "lucide-react";
+import { Upload, X, Star, ChevronLeft, ChevronRight, Check, MapPin, Pencil, Info, Clock, Sparkles, Loader2 } from "lucide-react";
 import { ALL_CATEGORIES, PRICING_TYPES } from "@workspace/shared";
 import type { RentalPricingType } from "@workspace/shared";
 import { useListings } from "@/context/ListingsContext";
@@ -26,6 +26,34 @@ const MAX_SIZE_MB = 10;
 const TOTAL_STEPS = 3;
 
 const STEP_LABELS = ["Photos", "Details", "Pricing"];
+
+async function compressImage(file: File, maxPx = 1280, quality = 0.85): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let { width, height } = img;
+      if (width > maxPx || height > maxPx) {
+        if (width > height) {
+          height = Math.round((height * maxPx) / width);
+          width = maxPx;
+        } else {
+          width = Math.round((width * maxPx) / height);
+          height = maxPx;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Image load failed")); };
+    img.src = url;
+  });
+}
 
 async function uploadFile(
   file: File,
@@ -80,6 +108,42 @@ export default function AddListingPage() {
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [aiSuggested, setAiSuggested] = useState(false);
+
+  const handleAiSuggest = async () => {
+    const coverFile = files[coverId]?.file;
+    if (!coverFile) return;
+    setAiLoading(true);
+    setAiError("");
+    try {
+      const imageBase64 = await compressImage(coverFile);
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token ?? null;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      const res = await fetch(apiUrl("/ai/suggest-listing"), {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ imageBase64, mimeType: "image/jpeg" }),
+      });
+      const data = await res.json() as { title?: string; category?: string; description?: string; error?: string };
+      if (data.error) {
+        setAiError(data.error);
+      } else {
+        if (data.title) setTitle(data.title);
+        if (data.category) setCategory(data.category);
+        if (data.description) setDescription(data.description);
+        setAiSuggested(true);
+      }
+    } catch {
+      setAiError("Could not connect to AI. Please fill in the details manually.");
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   if (!user) {
     navigate("/auth/login?redirect=/add-listing");
@@ -364,7 +428,39 @@ export default function AddListingPage() {
         {/* ─── Step 2: Details ──────────────────────────────────────── */}
         {step === 2 && (
           <div className="bg-card border border-card-border rounded-2xl p-5 space-y-4">
-            <h2 className="text-base font-semibold text-foreground">Item Details</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-foreground">Item Details</h2>
+              {files.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleAiSuggest}
+                  disabled={aiLoading}
+                  className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-border bg-muted hover:bg-secondary transition-colors disabled:opacity-50"
+                >
+                  {aiLoading
+                    ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Analyzing…</>
+                    : <><Sparkles className="w-3.5 h-3.5" />Suggest with AI</>}
+                </button>
+              )}
+            </div>
+
+            {aiSuggested && (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-muted border border-border text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 flex-shrink-0" />
+                  AI suggestion — feel free to edit anything below
+                </span>
+                <button type="button" onClick={() => setAiSuggested(false)} className="hover:text-foreground transition-colors flex-shrink-0">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {aiError && (
+              <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
+                {aiError}
+              </p>
+            )}
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Title <span className="text-destructive">*</span></label>

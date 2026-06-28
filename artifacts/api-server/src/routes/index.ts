@@ -9,6 +9,7 @@ import storageRouter from "./storage";
 import geocodingRouter from "./geocoding";
 import adminRouter from "./admin";
 import notificationsRouter from "./notifications";
+import aiRouter from "./ai";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(storageRouter);
 router.use(geocodingRouter);
 router.use(adminRouter);
 router.use(notificationsRouter);
+router.use(aiRouter);
 
 export default router;
