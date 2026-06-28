@@ -72,18 +72,22 @@ router.post("/ai/suggest-listing", async (req, res) => {
     ? imageBase64.split(",")[1]
     : imageBase64;
 
+  const MODELS = ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"];
+  const RETRYABLE = new Set([404, 429, 500, 502, 503]);
+
   let geminiRes: Response;
   try {
-    geminiRes = await callGemini(apiKey, base64Data, mimeType, "gemini-2.5-flash-lite");
-    if (geminiRes.status === 404 || geminiRes.status === 429) {
-      geminiRes = await callGemini(apiKey, base64Data, mimeType, "gemini-2.5-flash");
+    geminiRes = await callGemini(apiKey, base64Data, mimeType, MODELS[0]);
+    for (let i = 1; i < MODELS.length && RETRYABLE.has(geminiRes.status); i++) {
+      console.warn(`[AI] ${MODELS[i - 1]} returned ${geminiRes.status}, trying ${MODELS[i]}`);
+      geminiRes = await callGemini(apiKey, base64Data, mimeType, MODELS[i]);
     }
   } catch (err) {
     console.error("[AI] Network error calling Gemini:", err);
     return res.json({ error: "Could not reach the AI service. Please try again." });
   }
 
-  if (geminiRes.status === 429) {
+  if (geminiRes.status === 429 || geminiRes.status === 503) {
     return res.json({ error: "AI is busy right now — please try again in a moment." });
   }
   if (!geminiRes.ok) {
