@@ -105,9 +105,7 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
       <div className="max-w-7xl mx-auto px-4 h-16 flex items-center gap-4">
         {/* Logo */}
         <Link href="/">
-          <span className="text-xl font-bold text-primary tracking-tight cursor-pointer select-none">
-            Pinjam
-          </span>
+          <span className="text-xl font-bold text-primary tracking-tight cursor-pointer select-none">pinjam</span>
         </Link>
 
         {/* Search */}
@@ -222,7 +220,6 @@ export function Navbar({ onSearch, searchValue = "" }: NavbarProps) {
           {navMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
       </div>
-
       {/* Mobile nav menu */}
       {navMenuOpen && (
         <nav id="mobile-nav-menu" className="md:hidden border-t border-border bg-card">
