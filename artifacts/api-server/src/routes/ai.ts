@@ -49,7 +49,7 @@ async function callGemini(
 }
 
 router.post("/ai/suggest-listing", async (req, res) => {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return res.json({ error: "AI suggestions are not configured on this server." });
   }
