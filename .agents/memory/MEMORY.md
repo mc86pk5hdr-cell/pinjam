@@ -1,5 +1,2 @@
-- [api-server constraints](api-server-constraints.md) — api-server bundle cannot import @workspace/shared; mirror rental constants/types locally and keep them in sync.
-- [rental late-fee freezing](rental-late-fee.md) — once a booking is "returned", late fee freezes at returnedAt; both booking and listing serializers must agree.
-- [object-storage user paths](object-storage-user-paths.md) — validate client-supplied object paths server-side (restrict to /objects/ namespace) before storing/serving.
-- [OAuth HMR overlay overflow](oauth-hmr-overlay-overflow.md) — "Max call stack" overlay during Google sign-up is a dev-only Vite/runtime-error-plugin artifact (zero app frames); fix with server.hmr.overlay=false.
-- [Supabase OAuth redirect config](supabase-oauth-redirect-config.md) — Google sign-in landing on root 404 artifact picker = Supabase Site URL/Redirect URLs missing the /web/ base; dashboard-only fix.
+- [Gemini API integration](gemini-api.md) — `AQ.`-prefixed keys are valid (new format); auth via `x-goog-api-key` header; misleading `API_KEY_INVALID`; working models.
+- [API server route conventions](api-server-routes.md) — routers mounted under `/api`, so route paths must NOT include `/api`; json body limit raised for image uploads.

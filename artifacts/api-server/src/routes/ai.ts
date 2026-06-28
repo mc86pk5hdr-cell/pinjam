@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { getAuthedUser } from "../lib/auth";
 
 const router: IRouter = Router();
 
@@ -32,10 +33,10 @@ async function callGemini(
   mimeType: string,
   model: string
 ): Promise<Response> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   return fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
       contents: [{
         parts: [
@@ -49,6 +50,11 @@ async function callGemini(
 }
 
 router.post("/ai/suggest-listing", async (req, res) => {
+  const user = await getAuthedUser(req.headers.authorization);
+  if (!user) {
+    return res.status(401).json({ error: "You must be signed in to use AI suggestions." });
+  }
+
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return res.json({ error: "AI suggestions are not configured on this server." });
@@ -68,9 +74,9 @@ router.post("/ai/suggest-listing", async (req, res) => {
 
   let geminiRes: Response;
   try {
-    geminiRes = await callGemini(apiKey, base64Data, mimeType, "gemini-2.5-flash-lite-preview-06-17");
-    if (geminiRes.status === 404) {
-      geminiRes = await callGemini(apiKey, base64Data, mimeType, "gemini-1.5-flash");
+    geminiRes = await callGemini(apiKey, base64Data, mimeType, "gemini-2.5-flash-lite");
+    if (geminiRes.status === 404 || geminiRes.status === 429) {
+      geminiRes = await callGemini(apiKey, base64Data, mimeType, "gemini-2.5-flash");
     }
   } catch (err) {
     console.error("[AI] Network error calling Gemini:", err);
