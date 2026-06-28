@@ -43,7 +43,11 @@ export default function ListingDetailPage() {
     if (!id || contextListing) return;
     setFetchLoading(true);
     setFetchFailed(false);
-    fetch(apiUrl(`/listings/${id}`))
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      const headers: Record<string, string> = {};
+      if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
+      return fetch(apiUrl(`/listings/${id}`), { headers });
+    })
       .then((r) => r.ok ? r.json() : Promise.reject(r.status))
       .then((data) => { if (data?.listing) setFetchedListing(data.listing); else setFetchFailed(true); })
       .catch(() => setFetchFailed(true))
