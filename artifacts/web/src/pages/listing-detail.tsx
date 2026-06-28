@@ -32,7 +32,26 @@ export default function ListingDetailPage() {
   const { getListingById, toggleSaved, isSaved, addRental, verifiedOwnerIds } = useListings();
   const { user, profile } = useAuth();
 
-  const listing = getListingById(params?.id ?? "");
+  const contextListing = getListingById(params?.id ?? "");
+  const [fetchedListing, setFetchedListing] = useState<ReturnType<typeof getListingById>>(undefined);
+  const [fetchLoading, setFetchLoading] = useState(false);
+  const [fetchFailed, setFetchFailed] = useState(false);
+
+  // If the listing isn't in context (direct URL, stale cache, etc.) fetch it directly
+  useEffect(() => {
+    const id = params?.id;
+    if (!id || contextListing) return;
+    setFetchLoading(true);
+    setFetchFailed(false);
+    fetch(apiUrl(`/listings/${id}`))
+      .then((r) => r.ok ? r.json() : Promise.reject(r.status))
+      .then((data) => { if (data?.listing) setFetchedListing(data.listing); else setFetchFailed(true); })
+      .catch(() => setFetchFailed(true))
+      .finally(() => setFetchLoading(false));
+  }, [params?.id, contextListing]);
+
+  const listing = contextListing ?? fetchedListing;
+
   const [images, setImages] = useState<ListingImage[]>([]);
   const [currentImg, setCurrentImg] = useState(0);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -59,6 +78,17 @@ export default function ListingDetailPage() {
       .catch(() => {});
   }, [listing]);
 
+  if (fetchLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Navbar />
+        <div className="flex items-center justify-center py-32">
+          <div className="text-center text-muted-foreground text-sm">Loading…</div>
+        </div>
+      </div>
+    );
+  }
+
   if (!listing) {
     return (
       <div className="min-h-screen bg-background">
@@ -66,7 +96,9 @@ export default function ListingDetailPage() {
         <div className="flex items-center justify-center py-32">
           <div className="text-center">
             <div className="text-5xl mb-4">😕</div>
-            <h2 className="text-lg font-semibold mb-2">Listing not found</h2>
+            <h2 className="text-lg font-semibold mb-2">
+              {fetchFailed ? "Listing not found" : "Listing not found"}
+            </h2>
             <button onClick={() => navigate("/")} className="text-primary hover:underline text-sm">
               Back to explore
             </button>
