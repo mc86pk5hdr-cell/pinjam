@@ -48,6 +48,7 @@ interface ListingsContextType {
   myRentals: Rental[];
   savedIds: string[];
   loading: boolean;
+  myListingsLoaded: boolean;
   addListing: (
     data: Omit<Listing, "id" | "ownerId" | "ownerName" | "createdAt" | "rating" | "reviewCount">,
     token?: string | null
@@ -95,6 +96,7 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
   const [listings, setListings] = useState<Listing[]>([]);
   const [myListings, setMyListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
+  const [myListingsLoaded, setMyListingsLoaded] = useState(false);
   const [verifiedOwnerIds, setVerifiedOwnerIds] = useState<Set<string>>(new Set());
 
   const [myRentals, setMyRentals] = useState<Rental[]>(() => {
@@ -133,12 +135,14 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
   const fetchMyListings = useCallback(async () => {
     if (!currentUserId) {
       setMyListings([]);
+      setMyListingsLoaded(true);
       return;
     }
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) {
         setMyListings([]);
+        setMyListingsLoaded(true);
         return;
       }
       const res = await fetch(apiUrl("/listings/mine"), {
@@ -149,6 +153,8 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
       setMyListings((data.listings ?? []).map(normalizeApiListing));
     } catch (err) {
       console.error("ListingsContext: failed to load my listings", err);
+    } finally {
+      setMyListingsLoaded(true);
     }
   }, [currentUserId]);
 
@@ -302,6 +308,7 @@ export function ListingsProvider({ children }: { children: React.ReactNode }) {
         myRentals,
         savedIds,
         loading,
+        myListingsLoaded,
         addListing,
         updateListing,
         deleteListing,

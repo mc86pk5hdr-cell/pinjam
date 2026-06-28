@@ -29,7 +29,7 @@ interface Review {
 export default function ListingDetailPage() {
   const [, params] = useRoute("/listing/:id");
   const [, navigate] = useLocation();
-  const { getListingById, toggleSaved, isSaved, addRental, verifiedOwnerIds } = useListings();
+  const { getListingById, toggleSaved, isSaved, addRental, verifiedOwnerIds, loading: ctxLoading, myListingsLoaded } = useListings();
   const { user, profile } = useAuth();
 
   const contextListing = getListingById(params?.id ?? "");
@@ -37,10 +37,15 @@ export default function ListingDetailPage() {
   const [fetchLoading, setFetchLoading] = useState(false);
   const [fetchFailed, setFetchFailed] = useState(false);
 
-  // If the listing isn't in context (direct URL, stale cache, etc.) fetch it directly
+  // Wait for both listings and myListings to fully load before concluding listing
+  // isn't in context — avoids a premature 404 while myListings is still in flight.
+  const contextReady = !ctxLoading && myListingsLoaded;
+
+  // If the listing isn't in context after context is ready, fetch it directly from
+  // the API (handles direct URL navigation, stale cache, admin viewing pending items).
   useEffect(() => {
     const id = params?.id;
-    if (!id || contextListing) return;
+    if (!id || contextListing || !contextReady) return;
     setFetchLoading(true);
     setFetchFailed(false);
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -52,7 +57,7 @@ export default function ListingDetailPage() {
       .then((data) => { if (data?.listing) setFetchedListing(data.listing); else setFetchFailed(true); })
       .catch(() => setFetchFailed(true))
       .finally(() => setFetchLoading(false));
-  }, [params?.id, contextListing]);
+  }, [params?.id, contextListing, contextReady]);
 
   const listing = contextListing ?? fetchedListing;
 
@@ -82,7 +87,7 @@ export default function ListingDetailPage() {
       .catch(() => {});
   }, [listing]);
 
-  if (fetchLoading) {
+  if (fetchLoading || (!contextListing && !contextReady)) {
     return (
       <div className="min-h-screen bg-background">
         <Navbar />
